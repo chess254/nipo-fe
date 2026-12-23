@@ -1,9 +1,9 @@
 "use client";
 
-import { useToast } from "@/components/feedback/toast-provider";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 export function HostCta() {
-  const { showToast } = useToast();
 
   return (
     <section
@@ -37,26 +37,23 @@ export function HostCta() {
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-4">
-            <button
-              type="button"
-              onClick={() =>
-                showToast(
-                  "Welcome! Our East Africa host onboarding team will reach out.",
-                )
-              }
-              className="bg-coral-sunset hover:bg-coral-dark text-sand-light font-display font-bold px-8 py-4 rounded-full transition-all shadow-lg active:scale-95"
+            <Button
+              variant="coral"
+              size="pill-lg"
+              className="shadow-lg"
+              nativeButton={false}
+              render={<Link href="/create-event" />}
             >
               Launch Your Event
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                showToast("Sample promoter dashboard preview coming soon!")
-              }
-              className="border border-sand/30 hover:border-sand text-sand-light font-display font-semibold px-8 py-4 rounded-full transition-all"
+            </Button>
+            <Button
+              variant="sand-outline"
+              size="pill-lg"
+              nativeButton={false}
+              render={<Link href="/tickets" />}
             >
-              Talk to Our Team
-            </button>
+              View Sample Passes
+            </Button>
           </div>
         </div>
       </div>

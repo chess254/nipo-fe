@@ -18,6 +18,8 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        // Nipo ticket/pass pill — small mono uppercase label, colors via className
+        mono: "h-auto border-0 rounded font-mono text-[10px] font-normal uppercase tracking-wider",
       },
     },
     defaultVariants: {

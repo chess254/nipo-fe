@@ -1,4 +1,5 @@
 import { QrIcon } from "@/components/icons";
+import { Badge } from "@/components/ui/badge";
 
 export type TicketVariant = "coral" | "teal" | "brass";
 
@@ -76,7 +77,7 @@ export function TicketStub({
 
   return (
     <div
-      className={`ticket-stub w-[340px] sm:w-[390px] h-[155px] rounded-xl overflow-hidden flex shadow-md border ${borderClass} ${s.card} shrink-0`}
+      className={`ticket-stub w-[340px] max-w-full sm:w-[390px] h-[155px] rounded-xl overflow-hidden flex shadow-md border ${borderClass} ${s.card} shrink-0`}
     >
       <div className="ticket-notch-left" />
       <div className="ticket-notch-right" />
@@ -90,11 +91,9 @@ export function TicketStub({
       <div className="flex-1 p-4 flex flex-col justify-between">
         <div className="flex justify-between items-start">
           <div>
-            <span
-              className={`text-[10px] font-mono uppercase tracking-wider ${s.badge} px-2 py-0.5 rounded`}
-            >
+            <Badge variant="mono" className={s.badge}>
               {category}
-            </span>
+            </Badge>
             <h3 className="font-display font-extrabold text-lg leading-tight mt-1">
               {title}
             </h3>

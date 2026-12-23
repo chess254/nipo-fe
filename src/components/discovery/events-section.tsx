@@ -1,28 +1,34 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { events, type EventItem } from "@/lib/events";
+import type { EventItem } from "@/lib/events";
 import { useDiscovery } from "@/components/discovery/discovery-provider";
+import { useAppStore } from "@/components/store/app-store";
 import { CityTabs } from "@/components/discovery/city-tabs";
+import { GenreChips } from "@/components/discovery/genre-chips";
 import { EventCard } from "@/components/discovery/event-card";
 import { CheckoutModal } from "@/components/discovery/checkout-modal";
 
 export function EventsSection() {
   const { city, query } = useDiscovery();
+  const { allEvents } = useAppStore();
   const [activeEvent, setActiveEvent] = useState<EventItem | null>(null);
+  const [genre, setGenre] = useState("All");
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
-    return events.filter((ev) => {
+    return allEvents.filter((ev) => {
       const matchesCity = city === "All" || ev.city === city;
+      const matchesGenre = genre === "All" || ev.genre === genre;
       const matchesQuery =
         !q ||
         ev.title.toLowerCase().includes(q) ||
         ev.neighborhood.toLowerCase().includes(q) ||
-        ev.city.toLowerCase().includes(q);
-      return matchesCity && matchesQuery;
+        ev.city.toLowerCase().includes(q) ||
+        ev.genre.toLowerCase().includes(q);
+      return matchesCity && matchesGenre && matchesQuery;
     });
-  }, [city, query]);
+  }, [allEvents, city, genre, query]);
 
   return (
     <section
@@ -43,13 +49,17 @@ export function EventsSection() {
         <CityTabs />
       </div>
 
+      <div className="mb-8">
+        <GenreChips value={genre} onChange={setGenre} />
+      </div>
+
       {filtered.length === 0 ? (
         <div className="col-span-full text-center py-12 bg-sand-light dark:bg-basalt-surface rounded-2xl border border-dashed border-basalt/20 dark:border-sand/20">
           <p className="font-display font-bold text-lg text-basalt dark:text-sand">
             No drops found for that search.
           </p>
           <p className="text-sm text-basalt/60 dark:text-sand/60 mt-1">
-            Try selecting &quot;All Cities&quot; or clearing your search.
+            Try &quot;All Cities&quot;, another genre, or clearing your search.
           </p>
         </div>
       ) : (
@@ -64,13 +74,7 @@ export function EventsSection() {
         </div>
       )}
 
-      {activeEvent && (
-        <CheckoutModal
-          key={activeEvent.id}
-          event={activeEvent}
-          onClose={() => setActiveEvent(null)}
-        />
-      )}
+      <CheckoutModal event={activeEvent} onClose={() => setActiveEvent(null)} />
     </section>
   );
 }

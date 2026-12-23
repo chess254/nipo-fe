@@ -3,6 +3,15 @@
 import { useState } from "react";
 import { CITIES, type City } from "@/lib/events";
 import { useDiscovery } from "@/components/discovery/discovery-provider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function HeroSearch() {
   const { applyFilters, city: activeCity } = useDiscovery();
@@ -43,12 +52,12 @@ export function HeroSearch() {
             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
           />
         </svg>
-        <input
+        <Input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search artists, venues, or neighborhoods..."
-          className="w-full bg-transparent text-basalt dark:text-sand placeholder-basalt/45 dark:placeholder-sand/45 focus:outline-none text-sm sm:text-base font-medium"
+          className="h-auto w-full border-0 bg-transparent px-0 py-0 rounded-none text-sm sm:text-base md:text-base font-medium text-basalt dark:text-sand dark:bg-transparent placeholder:text-basalt/45 dark:placeholder:sand/45 focus-visible:ring-0"
         />
       </div>
 
@@ -74,29 +83,28 @@ export function HeroSearch() {
             d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
           />
         </svg>
-        <select
+        <Select
           value={city}
-          onChange={(e) => setCity(e.target.value as City)}
-          className="bg-transparent text-basalt dark:text-sand font-semibold text-sm focus:outline-none cursor-pointer pr-2"
+          onValueChange={(v) => setCity(v as City)}
         >
-          {CITIES.map((c) => (
-            <option
-              key={c}
-              value={c}
-              className="bg-sand-light dark:bg-basalt-surface text-basalt dark:text-sand"
-            >
-              {c === "All" ? "All Cities" : c}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="h-auto w-auto gap-1 rounded-none border-0 bg-transparent px-0 py-0 text-sm font-semibold text-basalt dark:text-sand shadow-none focus-visible:ring-0 dark:bg-transparent [&_svg]:text-coral-sunset dark:[&_svg]:text-brass-gold">
+            <SelectValue>
+              {(v: string) => (v === "All" ? "All Cities" : v)}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {CITIES.map((c) => (
+              <SelectItem key={c} value={c}>
+                {c === "All" ? "All Cities" : c}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
-      <button
-        type="submit"
-        className="bg-coral-sunset hover:bg-coral-dark text-sand-light font-display font-bold text-sm px-7 py-3.5 rounded-xl sm:rounded-full transition-all shadow-sm active:scale-95 shrink-0"
-      >
+      <Button type="submit" variant="coral" size="pill-md" className="rounded-xl sm:rounded-full">
         Find Drops
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,6 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { formatCurrency, type EventItem } from "@/lib/events";
+import { EventArt } from "@/components/events/event-art";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type EventCardProps = {
   event: EventItem;
@@ -10,14 +14,23 @@ type EventCardProps = {
 export function EventCard({ event, onGetTicket }: EventCardProps) {
   return (
     <article className="bg-sand-light dark:bg-basalt-surface rounded-2xl overflow-hidden border border-basalt/10 dark:border-sand/15 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group">
-      {/* Pattern Header Visual */}
-      <div className={`h-44 ${event.theme} relative p-4 flex flex-col justify-between`}>
+      {/* Generative poster header */}
+      <Link
+        href={`/events/${event.id}`}
+        className="h-44 relative flex flex-col justify-between"
+        aria-label={`View details for ${event.title}`}
+      >
+        <EventArt event={event} className="absolute inset-0" />
+        <div className="relative p-4 flex flex-col justify-between h-full">
         <div className="flex justify-between items-start">
           <span className="bg-basalt/80 backdrop-blur-sm text-sand-light font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
             {event.tag}
           </span>
           {event.verified && (
-            <span className="bg-brass-gold text-basalt font-mono text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+            <Badge
+              variant="mono"
+              className="bg-brass-gold text-basalt font-bold px-2.5 py-1 rounded-full shadow-sm"
+            >
               <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                 <path
                   fillRule="evenodd"
@@ -26,7 +39,7 @@ export function EventCard({ event, onGetTicket }: EventCardProps) {
                 />
               </svg>
               Verified Host
-            </span>
+            </Badge>
           )}
         </div>
         <div className="text-sand-light">
@@ -34,13 +47,16 @@ export function EventCard({ event, onGetTicket }: EventCardProps) {
             {event.city} • {event.neighborhood}
           </span>
         </div>
-      </div>
+        </div>
+      </Link>
 
       {/* Card Body */}
       <div className="p-5 flex-1 flex flex-col justify-between">
         <div>
           <h3 className="font-display font-bold text-xl text-basalt dark:text-sand group-hover:text-teal-ocean dark:group-hover:text-brass-gold transition-colors">
-            {event.title}
+            <Link href={`/events/${event.id}`} className="hover:underline underline-offset-4">
+              {event.title}
+            </Link>
           </h3>
           <p className="font-mono text-xs text-basalt/65 dark:text-sand/65 mt-1.5 flex items-center gap-1.5">
             <svg
@@ -69,13 +85,13 @@ export function EventCard({ event, onGetTicket }: EventCardProps) {
               {formatCurrency(event.currency, event.unitPrice)}
             </span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="coral"
+            size="pill-sm"
             onClick={() => onGetTicket(event)}
-            className="bg-coral-sunset hover:bg-coral-dark text-sand-light font-display font-bold text-sm px-5 py-2.5 rounded-full transition-all shadow-sm active:scale-95"
           >
             Get Ticket
-          </button>
+          </Button>
         </div>
       </div>
     </article>
