@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useAppStore } from "@/components/store/app-store";
+import { TicketStub, type TicketVariant } from "@/components/tickets/ticket-stub";
+import { formatCurrency, type EventItem } from "@/lib/events";
+import { Button } from "@/components/ui/button";
+
+const THEME_TO_VARIANT: Record<EventItem["theme"], TicketVariant> = {
+  "pattern-coral": "coral",
+  "pattern-teal": "teal",
+  "pattern-brass": "brass",
+};
+
+function cityCode(city: string): string {
+  return city
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 3)
+    .toUpperCase();
+}
+
+export function TicketsClient() {
+  const { hydrated, tickets } = useAppStore();
+
+  return (
+    <section className="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="mb-10">
+        <span className="font-mono text-xs font-bold uppercase tracking-widest text-teal-ocean dark:text-brass-gold flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-coral-sunset" />
+          Your Wallet
+        </span>
+        <h1 className="font-display font-extrabold text-3xl sm:text-4xl text-basalt dark:text-sand mt-2">
+          My Tickets
+        </h1>
+        <p className="text-basalt/65 dark:text-sand/65 mt-2">
+          Offline-ready passes for every drop you&apos;ve copped.
+        </p>
+      </div>
+
+      {!hydrated ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {[0, 1].map((i) => (
+            <div
+              key={i}
+              className="h-[155px] rounded-xl bg-sand-light dark:bg-basalt-surface border border-basalt/10 dark:border-sand/15 animate-pulse"
+            />
+          ))}
+        </div>
+      ) : tickets.length === 0 ? (
+        <div className="text-center py-16 bg-sand-light dark:bg-basalt-surface rounded-2xl border border-dashed border-basalt/20 dark:border-sand/20">
+          <p className="font-display font-bold text-lg text-basalt dark:text-sand">
+            No passes yet.
+          </p>
+          <p className="text-sm text-basalt/60 dark:text-sand/60 mt-1">
+            Your ticket stubs will live here after checkout.
+          </p>
+          <Button
+            variant="coral"
+            size="pill-md"
+            className="mt-6 rounded-xl"
+            nativeButton={false}
+            render={<Link href="/#discover" />}
+          >
+            Find a Drop
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {tickets.map((ticket) => (
+            <Link
+              key={ticket.id}
+              href={`/events/${ticket.eventId}`}
+              className="block focus:outline-none"
+              aria-label={`View ${ticket.title}`}
+            >
+              <TicketStub
+                variant={THEME_TO_VARIANT[ticket.theme]}
+                cityCode={cityCode(ticket.city)}
+                category={ticket.city}
+                title={ticket.title}
+                tier={ticket.tierName}
+                locationDate={ticket.date}
+                price={formatCurrency(ticket.currency, ticket.total)}
+                code={ticket.orderCode}
+              />
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

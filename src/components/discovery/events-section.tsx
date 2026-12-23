@@ -1,19 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { events, type EventItem } from "@/lib/events";
+import type { EventItem } from "@/lib/events";
 import { useDiscovery } from "@/components/discovery/discovery-provider";
+import { useAppStore } from "@/components/store/app-store";
 import { CityTabs } from "@/components/discovery/city-tabs";
 import { EventCard } from "@/components/discovery/event-card";
 import { CheckoutModal } from "@/components/discovery/checkout-modal";
 
 export function EventsSection() {
   const { city, query } = useDiscovery();
+  const { allEvents } = useAppStore();
   const [activeEvent, setActiveEvent] = useState<EventItem | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
-    return events.filter((ev) => {
+    return allEvents.filter((ev) => {
       const matchesCity = city === "All" || ev.city === city;
       const matchesQuery =
         !q ||
@@ -22,7 +24,7 @@ export function EventsSection() {
         ev.city.toLowerCase().includes(q);
       return matchesCity && matchesQuery;
     });
-  }, [city, query]);
+  }, [allEvents, city, query]);
 
   return (
     <section
@@ -64,13 +66,7 @@ export function EventsSection() {
         </div>
       )}
 
-      {activeEvent && (
-        <CheckoutModal
-          key={activeEvent.id}
-          event={activeEvent}
-          onClose={() => setActiveEvent(null)}
-        />
-      )}
+      <CheckoutModal event={activeEvent} onClose={() => setActiveEvent(null)} />
     </section>
   );
 }

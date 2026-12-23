@@ -17,6 +17,21 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // Nipo landing-page variants — reproduce the hand-rolled styles exactly
+        coral:
+          "border-0 h-auto bg-coral-sunset text-sand-light hover:bg-coral-dark font-display font-bold rounded-full shadow-sm active:scale-95 active:not-aria-[haspopup]:translate-y-0",
+        brass:
+          "border-0 h-auto bg-brass-gold text-basalt hover:bg-brass-light font-display font-bold rounded-xl active:not-aria-[haspopup]:translate-y-0",
+        basalt:
+          "border-0 h-auto bg-basalt dark:bg-basalt-light text-sand-light font-display font-bold rounded-xl hover:opacity-90 active:not-aria-[haspopup]:translate-y-0",
+        "sand-outline":
+          "h-auto border border-sand/30 text-sand-light hover:border-sand font-display font-semibold rounded-full active:not-aria-[haspopup]:translate-y-0",
+        stepper:
+          "border border-basalt/20 dark:border-sand/20 bg-sand-light dark:bg-basalt-surface text-basalt dark:text-sand font-bold rounded-full hover:border-coral-sunset p-0 active:not-aria-[haspopup]:translate-y-0",
+        provider:
+          "h-auto border border-basalt/15 dark:border-sand/20 bg-white/50 dark:bg-basalt/50 text-basalt/80 dark:text-sand/80 font-semibold rounded-xl active:not-aria-[haspopup]:translate-y-0",
+        "provider-active":
+          "h-auto border-2 border-teal-ocean bg-teal-ocean/10 dark:bg-teal-ocean/25 text-basalt dark:text-sand-light font-semibold rounded-xl active:not-aria-[haspopup]:translate-y-0",
       },
       size: {
         default:
@@ -30,6 +45,13 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // Nipo sizes — auto height with explicit padding (no fixed h-8)
+        "pill-sm": "h-auto gap-1.5 px-5 py-2.5 text-sm",
+        "pill-md": "h-auto gap-1.5 px-7 py-3.5 text-sm",
+        "pill-lg": "h-auto gap-1.5 px-8 py-4 text-base",
+        "modal-pay": "h-auto gap-1.5 px-0 py-3.5 text-base",
+        "modal-action": "h-auto gap-1.5 px-0 py-3 text-sm",
+        provider: "h-auto gap-2 px-3 py-2.5 text-sm",
       },
     },
     defaultVariants: {
