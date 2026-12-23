@@ -2,6 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -37,8 +44,8 @@ function formatDisplay(value: string): string {
   return `${datePart} • ${hour12}:${pad(p.mm)} ${ampm}`;
 }
 
-const selectClass =
-  "h-8 rounded-lg border border-basalt/15 dark:border-sand/20 bg-white/70 dark:bg-basalt/80 px-2 font-mono text-xs font-semibold text-basalt dark:text-sand focus:outline-none focus:border-teal-ocean dark:focus:border-brass-gold [color-scheme:light] dark:[color-scheme:dark]";
+const selectTriggerClass =
+  "h-8 w-[4.25rem] rounded-lg border border-basalt/15 dark:border-sand/20 bg-white/70 dark:bg-basalt/80 px-2 font-mono text-xs font-semibold text-basalt dark:text-sand shadow-none focus-visible:ring-0 dark:bg-basalt/80";
 
 export function DateTimePicker({
   value,
@@ -231,35 +238,39 @@ export function DateTimePicker({
 
             {/* Time row */}
             <div className="mt-4 flex items-center gap-2 border-t border-dashed border-basalt/15 dark:border-sand/15 pt-3">
-              <select
-                className={selectClass}
-                value={hour12}
-                onChange={(e) =>
-                  setTime(Number(e.target.value), parsed?.mm ?? 0, ampm)
+              <Select
+                value={String(hour12)}
+                onValueChange={(v) =>
+                  setTime(Number(v), parsed?.mm ?? 0, ampm)
                 }
-                aria-label="Hour"
               >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
-                  <option key={h} value={h}>
-                    {pad(h)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className={selectTriggerClass} aria-label="Hour">
+                  <SelectValue>{(v: string) => pad(Number(v))}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+                    <SelectItem key={h} value={String(h)}>
+                      {pad(h)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <span className="font-mono text-xs text-basalt/50 dark:text-sand/50">:</span>
-              <select
-                className={selectClass}
-                value={parsed?.mm ?? 0}
-                onChange={(e) =>
-                  setTime(hour12, Number(e.target.value), ampm)
-                }
-                aria-label="Minute"
+              <Select
+                value={String(parsed?.mm ?? 0)}
+                onValueChange={(v) => setTime(hour12, Number(v), ampm)}
               >
-                {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
-                  <option key={m} value={m}>
-                    {pad(m)}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className={selectTriggerClass} aria-label="Minute">
+                  <SelectValue>{(v: string) => pad(Number(v))}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
+                    <SelectItem key={m} value={String(m)}>
+                      {pad(m)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <div className="ml-auto flex rounded-lg border border-basalt/15 dark:border-sand/20 overflow-hidden">
                 {["AM", "PM"].map((p) => (
                   <button

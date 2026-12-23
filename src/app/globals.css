@@ -251,6 +251,14 @@ html.dark .ticket-notch-right {
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Nipo palette for floating UI (select popups, dialogs) */
+  --popover: #f4ebe0;
+  --popover-foreground: #161b22;
+  --accent: #e6d3b8;
+  --accent-foreground: #161b22;
+  --muted-foreground: #6f6046;
+  --ring: #0a686e;
 }
 
 .dark {
@@ -285,6 +293,14 @@ html.dark .ticket-notch-right {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* Nipo palette for floating UI (select popups, dialogs) */
+  --popover: #1e2530;
+  --popover-foreground: #e6d3b8;
+  --accent: #242b35;
+  --accent-foreground: #e6d3b8;
+  --muted-foreground: #b3a077;
+  --ring: #d49b35;
 }
 
 @layer base {

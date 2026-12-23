@@ -77,7 +77,7 @@ export function TicketStub({
 
   return (
     <div
-      className={`ticket-stub w-[340px] sm:w-[390px] h-[155px] rounded-xl overflow-hidden flex shadow-md border ${borderClass} ${s.card} shrink-0`}
+      className={`ticket-stub w-[340px] max-w-full sm:w-[390px] h-[155px] rounded-xl overflow-hidden flex shadow-md border ${borderClass} ${s.card} shrink-0`}
     >
       <div className="ticket-notch-left" />
       <div className="ticket-notch-right" />

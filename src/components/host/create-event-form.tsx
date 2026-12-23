@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CITIES, type City, type EventItem } from "@/lib/events";
+import { CITIES, GENRES, type City, type EventItem, type Genre } from "@/lib/events";
 import { useAppStore } from "@/components/store/app-store";
 import { useToast } from "@/components/feedback/toast-provider";
 import { EventArt } from "@/components/events/event-art";
@@ -11,6 +11,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const CITY_CURRENCY: Record<string, string> = {
   Nairobi: "KES",
@@ -95,6 +102,7 @@ export function CreateEventForm() {
   const [description, setDescription] = useState("");
   const [city, setCity] = useState<City>("Nairobi");
   const [neighborhood, setNeighborhood] = useState("");
+  const [genre, setGenre] = useState<Genre>("Music");
   const [dateValue, setDateValue] = useState("");
   const [venue, setVenue] = useState("");
   const [address, setAddress] = useState("");
@@ -213,6 +221,7 @@ export function CreateEventForm() {
       title: title.trim(),
       city,
       neighborhood: neighborhood.trim(),
+      genre,
       date: dateDisplay,
       currency,
       unitPrice: Math.min(...parsedTiers.map((t) => t.price)),
@@ -264,23 +273,23 @@ export function CreateEventForm() {
               className={`${inputClass} w-full resize-y`}
             />
           </Field>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <Field label="City">
-              <select
+              <Select
                 value={city}
-                onChange={(e) => setCity(e.target.value as City)}
-                className={`${inputClass} w-full cursor-pointer`}
+                onValueChange={(v) => setCity(v as City)}
               >
-                {CITIES.filter((c) => c !== "All").map((c) => (
-                  <option
-                    key={c}
-                    value={c}
-                    className="bg-sand-light dark:bg-basalt-surface text-basalt dark:text-sand"
-                  >
-                    {c}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className={`${fieldInputClass(false)} w-full`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CITIES.filter((c) => c !== "All").map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Neighborhood" error={errors.neighborhood}>
               <Input
@@ -293,6 +302,23 @@ export function CreateEventForm() {
                 aria-invalid={!!errors.neighborhood}
                 className={fieldInputClass(!!errors.neighborhood)}
               />
+            </Field>
+            <Field label="Genre">
+              <Select
+                value={genre}
+                onValueChange={(v) => setGenre(v as Genre)}
+              >
+                <SelectTrigger className={`${fieldInputClass(false)} w-full`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {GENRES.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
           </div>
         </section>

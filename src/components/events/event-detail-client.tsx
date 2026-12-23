@@ -7,7 +7,6 @@ import {
   type EventItem,
   type TicketTier,
 } from "@/lib/events";
-import { useAppStore } from "@/components/store/app-store";
 import { useToast } from "@/components/feedback/toast-provider";
 import { EventArt } from "@/components/events/event-art";
 import { Badge } from "@/components/ui/badge";
@@ -98,6 +97,9 @@ export function EventDetailClient({ event }: { event: EventItem }) {
           </Link>
 
           <div className="mt-8 flex flex-wrap items-center gap-2">
+            <span className="bg-basalt/80 backdrop-blur-sm text-sand-light font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+              {event.genre}
+            </span>
             <span className="bg-basalt/80 backdrop-blur-sm text-sand-light font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
               {event.tag}
             </span>

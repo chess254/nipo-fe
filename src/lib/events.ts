@@ -10,6 +10,7 @@ export type EventItem = {
   title: string;
   city: string;
   neighborhood: string;
+  genre: string;
   date: string;
   currency: string;
   unitPrice: number;
@@ -36,12 +37,25 @@ export const CITIES = [
 
 export type City = (typeof CITIES)[number];
 
+export const GENRES = [
+  "Music",
+  "Nightlife",
+  "Tech",
+  "Festivals",
+  "Culture",
+  "Food & Drink",
+  "Sports",
+] as const;
+
+export type Genre = (typeof GENRES)[number];
+
 export const events: EventItem[] = [
   {
     id: 1,
     title: "Amapiano Sundowner",
     city: "Nairobi",
     neighborhood: "Westlands",
+    genre: "Music",
     date: "Sat, 18 Jul • 4:00 PM",
     currency: "KES",
     unitPrice: 2500,
@@ -91,6 +105,7 @@ export const events: EventItem[] = [
     title: "Kololo Rooftop Jazz",
     city: "Kampala",
     neighborhood: "Kololo",
+    genre: "Music",
     date: "Fri, 24 Jul • 7:00 PM",
     currency: "UGX",
     unitPrice: 50000,
@@ -132,6 +147,7 @@ export const events: EventItem[] = [
     title: "Kigali Tech & Design Mixer",
     city: "Kigali",
     neighborhood: "Kisementi",
+    genre: "Tech",
     date: "Thu, 30 Jul • 5:30 PM",
     currency: "RWF",
     unitPrice: 15000,
@@ -174,6 +190,7 @@ export const events: EventItem[] = [
     title: "Diani Afro-House Weekend",
     city: "Mombasa",
     neighborhood: "Diani Beach",
+    genre: "Festivals",
     date: "Fri, 07 Aug • 6:00 PM",
     currency: "KES",
     unitPrice: 3000,
@@ -221,6 +238,7 @@ export const events: EventItem[] = [
     title: "Masaki Coastal Vibes",
     city: "Dar es Salaam",
     neighborhood: "Masaki",
+    genre: "Music",
     date: "Sun, 02 Aug • 3:00 PM",
     currency: "TZS",
     unitPrice: 35000,
@@ -258,6 +276,7 @@ export const events: EventItem[] = [
     title: "Kilimani Acoustic Nights",
     city: "Nairobi",
     neighborhood: "Kilimani",
+    genre: "Music",
     date: "Sat, 15 Aug • 7:30 PM",
     currency: "KES",
     unitPrice: 1500,
