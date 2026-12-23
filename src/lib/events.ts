@@ -1,5 +1,6 @@
 export type TicketTier = {
-  id: string;
+  /** String slug for catalog/local events, numeric id for API events */
+  id: string | number;
   name: string;
   price: number;
   perks: string[];

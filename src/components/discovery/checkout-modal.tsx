@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QrIcon } from "@/components/icons";
 import { useAppStore } from "@/components/store/app-store";
 import { useToast } from "@/components/feedback/toast-provider";
 import { formatCurrency, type EventItem } from "@/lib/events";
+import { createOrder, getEvent } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,14 +56,20 @@ function CheckoutModalContent({
 }) {
   const { showToast } = useToast();
   const { addTickets } = useAppStore();
-  const [step, setStep] = useState<"pay" | "success">("pay");
+  const [step, setStep] = useState<"pay" | "stk" | "success">("pay");
   const [qty, setQty] = useState(1);
   const [provider, setProvider] = useState<string>("M-Pesa");
+  const [phone, setPhone] = useState("+254 712 345 678");
   const [orderCode, setOrderCode] = useState("");
+  const stkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const processingRef = useRef(false);
 
   // Math.random() can't run during prerender — mint the order code on mount
   useEffect(() => {
     setOrderCode(`#NPO-${Math.floor(1000 + Math.random() * 9000)}`);
+    return () => {
+      if (stkTimer.current) clearTimeout(stkTimer.current);
+    };
   }, []);
 
   const total = event.unitPrice * qty;
@@ -71,23 +78,56 @@ function CheckoutModalContent({
     setQty((q) => Math.max(1, Math.min(10, q + delta)));
   };
 
-  const handlePay = () => {
+  const completePurchase = async () => {
+    if (processingRef.current) return;
+    processingRef.current = true;
+
+    let finalCode = orderCode;
+    let finalTotal = total;
+
+    // If the event lives on the API, record a real order server-side and
+    // use its order code/total. Local-only events keep the local flow.
+    const remote = await getEvent(event.id);
+    if (remote) {
+      try {
+        const remoteTier =
+          remote.tiers.find((t) => t.name === tierName) ?? remote.tiers[0];
+        const order = await createOrder({
+          event_id: event.id,
+          tier_id: Number(remoteTier.id),
+          quantity: qty,
+          provider: provider === "M-Pesa" ? "mpesa" : "airtel_money",
+          phone: phone.trim() || "+254700000000",
+        });
+        finalCode = order.order_code;
+        finalTotal = order.total;
+      } catch {
+        // Order API failed — still issue a local pass
+      }
+    }
+
     addTickets([
       {
-        orderCode,
+        orderCode: finalCode,
         eventId: event.id,
         title: event.title,
         city: event.city,
         neighborhood: event.neighborhood,
         date: event.date,
         currency: event.currency,
-        total,
+        total: finalTotal,
         qty,
         tierName: tierName ?? "General Admission",
         theme: event.theme,
       },
     ]);
     setStep("success");
+  };
+
+  const handlePay = () => {
+    setStep("stk");
+    // Simulate the carrier STK push round-trip
+    stkTimer.current = setTimeout(completePurchase, 3200);
   };
 
   return (
@@ -211,7 +251,8 @@ function CheckoutModalContent({
             <Input
               id="checkout-phone"
               type="tel"
-              defaultValue="+254 712 345 678"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
               className="h-auto border border-basalt/15 dark:border-sand/20 bg-white/70 dark:bg-basalt/80 rounded-xl px-4 py-3 font-mono text-sm text-basalt dark:text-sand focus-visible:ring-0 focus-visible:border-teal-ocean dark:focus-visible:border-brass-gold focus:border-teal-ocean dark:focus:border-brass-gold"
             />
           </div>
@@ -225,8 +266,71 @@ function CheckoutModalContent({
             Pay Now via {provider}
           </Button>
         </div>
+      ) : step === "stk" ? (
+        /* Step 2: STK Push Simulation */
+        <div className="p-6 text-center">
+          <div className="relative w-16 h-16 mx-auto mb-4">
+            <span className="absolute inset-0 rounded-full bg-teal-ocean/15 dark:bg-teal-ocean/30 animate-ping" />
+            <span className="relative flex items-center justify-center w-16 h-16 rounded-full bg-teal-ocean/15 dark:bg-teal-ocean/30 text-teal-ocean dark:text-brass-gold">
+              <svg
+                className="w-7 h-7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
+                />
+              </svg>
+            </span>
+          </div>
+          <h4 className="font-display font-extrabold text-xl text-basalt dark:text-sand">
+            Check your phone
+          </h4>
+          <p className="text-sm text-basalt/70 dark:text-sand/70 mt-2 leading-relaxed">
+            We sent an STK push to{" "}
+            <span className="font-mono font-bold text-basalt dark:text-brass-gold">
+              {phone}
+            </span>{" "}
+            via {provider}. Enter your PIN to authorize the payment of{" "}
+            <span className="font-mono font-bold text-basalt dark:text-brass-gold">
+              {formatCurrency(event.currency, total)}
+            </span>
+            .
+          </p>
+          <div className="mt-5 flex items-center justify-center gap-2 text-xs font-mono text-basalt/50 dark:text-sand/50">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-ocean dark:bg-brass-gold animate-bounce [animation-delay:0ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-ocean dark:bg-brass-gold animate-bounce [animation-delay:150ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-ocean dark:bg-brass-gold animate-bounce [animation-delay:300ms]" />
+            <span className="ml-2">Waiting for confirmation…</span>
+          </div>
+          <Button
+            variant="provider"
+            size="provider"
+            className="w-full mt-6 rounded-xl"
+            onClick={() => {
+              if (stkTimer.current) clearTimeout(stkTimer.current);
+              completePurchase();
+            }}
+          >
+            I&apos;ve entered my PIN
+          </Button>
+          <button
+            type="button"
+            onClick={() => {
+              if (stkTimer.current) clearTimeout(stkTimer.current);
+              setStep("pay");
+            }}
+            className="mt-3 text-xs font-mono text-basalt/50 dark:text-sand/50 hover:text-coral-sunset dark:hover:text-coral-sunset transition-colors"
+          >
+            Cancel payment
+          </button>
+        </div>
       ) : (
-        /* Step 2: Digital QR Pass Success State */
+        /* Step 3: Digital QR Pass Success State */
         <div className="p-6 text-center">
           <div className="w-12 h-12 rounded-full bg-teal-ocean/15 dark:bg-teal-ocean/30 text-teal-ocean dark:text-brass-gold mx-auto flex items-center justify-center mb-3">
             <svg

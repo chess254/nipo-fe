@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CITIES, GENRES, type City, type EventItem, type Genre } from "@/lib/events";
 import { useAppStore } from "@/components/store/app-store";
 import { useToast } from "@/components/feedback/toast-provider";
+import { createEvent } from "@/lib/api";
 import { EventArt } from "@/components/events/event-art";
 import { formatCurrency } from "@/lib/events";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +97,7 @@ function formatEventDate(value: string): string {
 export function CreateEventForm() {
   const router = useRouter();
   const { showToast } = useToast();
-  const { addCustomEvent } = useAppStore();
+  const { addCustomEvent, addApiEvent } = useAppStore();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -185,7 +186,7 @@ export function CreateEventForm() {
     return next;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const found = validate();
@@ -239,8 +240,38 @@ export function CreateEventForm() {
       tiers: parsedTiers,
     };
 
+    // Try the API first — fall back to localStorage if it's unreachable
+    try {
+      const created = await createEvent({
+        title: event.title,
+        city: event.city,
+        neighborhood: event.neighborhood,
+        genre: event.genre,
+        description: event.description,
+        venue: event.venue,
+        address: event.address,
+        doors_open: event.doorsOpen === "TBA" ? undefined : event.doorsOpen,
+        age_limit: event.ageLimit,
+        lineup: event.lineup,
+        theme: event.theme,
+        currency: event.currency,
+        starts_at: new Date(dateValue).toISOString(),
+        tiers: parsedTiers.map((t) => ({
+          name: t.name,
+          price: t.price,
+          perks: t.perks,
+        })),
+      });
+      addApiEvent(created);
+      showToast("Event published — it's live on Nipo!");
+      router.push(`/events/${created.id}`);
+      return;
+    } catch {
+      // API unreachable — persist locally instead
+    }
+
     addCustomEvent(event);
-    showToast("Event published — it's live on Nipo!");
+    showToast("Event published locally — API unreachable");
     router.push(`/events/${id}`);
   };
 

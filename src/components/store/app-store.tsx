@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { events, type EventItem } from "@/lib/events";
+import { fetchEvents } from "@/lib/api";
 import type { StoredTicket } from "@/lib/tickets";
 
 const CUSTOM_EVENTS_KEY = "nipo-custom-events";
@@ -34,6 +35,8 @@ type AppStoreValue = {
   allEvents: EventItem[];
   tickets: StoredTicket[];
   addCustomEvent: (event: EventItem) => void;
+  /** Prepend an event that was just created via the API */
+  addApiEvent: (event: EventItem) => void;
   addTickets: (items: Omit<StoredTicket, "id" | "purchasedAt">[]) => void;
 };
 
@@ -42,12 +45,28 @@ const AppStoreContext = createContext<AppStoreValue | null>(null);
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [customEvents, setCustomEvents] = useState<EventItem[]>([]);
+  const [apiEvents, setApiEvents] = useState<EventItem[] | null>(null);
   const [tickets, setTickets] = useState<StoredTicket[]>([]);
 
   useEffect(() => {
     setCustomEvents(readStorage<EventItem[]>(CUSTOM_EVENTS_KEY, []));
     setTickets(readStorage<StoredTicket[]>(TICKETS_KEY, []));
     setHydrated(true);
+  }, []);
+
+  // Pull the live catalog from the API; the bundled catalog is the fallback
+  useEffect(() => {
+    let cancelled = false;
+    fetchEvents()
+      .then((data) => {
+        if (!cancelled) setApiEvents(data);
+      })
+      .catch(() => {
+        if (!cancelled) setApiEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -66,6 +85,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setCustomEvents((prev) => [event, ...prev]);
   }, []);
 
+  const addApiEvent = useCallback((event: EventItem) => {
+    setApiEvents((prev) => [event, ...(prev ?? [])]);
+  }, []);
+
   const addTickets = useCallback(
     (items: Omit<StoredTicket, "id" | "purchasedAt">[]) => {
       setTickets((prev) => [
@@ -80,10 +103,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const allEvents = useMemo(
-    () => [...customEvents, ...events],
-    [customEvents],
-  );
+  const allEvents = useMemo(() => {
+    const catalog = apiEvents !== null && apiEvents.length > 0 ? apiEvents : events;
+    return [...customEvents, ...catalog];
+  }, [customEvents, apiEvents]);
 
   return (
     <AppStoreContext.Provider
@@ -93,6 +116,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         allEvents,
         tickets,
         addCustomEvent,
+        addApiEvent,
         addTickets,
       }}
     >
