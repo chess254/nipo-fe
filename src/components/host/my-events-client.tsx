@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/components/store/app-store";
 import { deleteEvent, fetchMyEvents } from "@/lib/api/events";
+import { formatCurrency, type EventItem } from "@/lib/events";
 import { useToast } from "@/components/feedback/toast-provider";
 import { EventArt } from "@/components/events/event-art";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { EventItem } from "@/lib/events";
 
 export function MyEventsClient() {
   const router = useRouter();
@@ -144,6 +144,14 @@ export function MyEventsClient() {
                   {event.tiers.length} tier{event.tiers.length === 1 ? "" : "s"} •{" "}
                   from {event.currency} {event.unitPrice.toLocaleString()}
                 </p>
+                {event.tickets_sold !== undefined && (
+                  <p className="text-xs font-mono font-semibold text-teal-ocean dark:text-brass-gold mt-1.5">
+                    {event.tickets_sold} sold
+                    {event.paid_revenue
+                      ? ` • ${formatCurrency(event.currency, event.paid_revenue)} revenue`
+                      : ""}
+                  </p>
+                )}
                 <div className="mt-4 pt-4 border-t border-dashed border-basalt/15 dark:border-sand/15 flex items-center gap-2">
                   <Button
                     variant="basalt"

@@ -18,6 +18,9 @@ export type EventItem = {
     venue_name: string | null;
     bio: string | null;
   } | null;
+  /** Sales aggregates — only present on the host's "my events" payload */
+  tickets_sold?: number;
+  paid_revenue?: number;
   title: string;
   city: string;
   neighborhood: string;

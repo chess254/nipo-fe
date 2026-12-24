@@ -7,6 +7,7 @@ import { TicketStub, type TicketVariant } from "@/components/tickets/ticket-stub
 import { fetchMyOrders } from "@/lib/api/orders";
 import type { ApiOrder } from "@/lib/api/types";
 import { formatCurrency, type EventItem } from "@/lib/events";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 const THEME_TO_VARIANT: Record<EventItem["theme"], TicketVariant> = {
@@ -121,24 +122,48 @@ export function TicketsClient() {
           {orderList.map((order) => {
             const ev = order.event;
             if (!ev) return null;
+            const status = order.status;
+            const statusLabel =
+              status === "pending"
+                ? "Payment pending"
+                : status === "failed"
+                  ? "Payment failed"
+                  : status === "refunded"
+                    ? "Refunded"
+                    : null;
+            const statusStyle =
+              status === "pending"
+                ? "bg-brass-gold/90 text-basalt"
+                : "bg-coral-sunset/90 text-sand-light";
             return (
-              <Link
-                key={order.id}
-                href={`/events/${ev.id}`}
-                className="block focus:outline-none"
-                aria-label={`View ${ev.title}`}
-              >
-                <TicketStub
-                  variant={THEME_TO_VARIANT[ev.theme] ?? "teal"}
-                  cityCode={cityCode(ev.city)}
-                  category={ev.city}
-                  title={ev.title}
-                  tier={order.tier?.name ?? "General Admission"}
-                  locationDate={ev.date ?? ""}
-                  price={formatCurrency(order.currency, order.total)}
-                  code={order.order_code}
-                />
-              </Link>
+              <div key={order.id} className="relative">
+                <Link
+                  href={`/events/${ev.id}`}
+                  className="block focus:outline-none"
+                  aria-label={`View ${ev.title}`}
+                >
+                  <div className={status === "failed" ? "opacity-50" : ""}>
+                    <TicketStub
+                      variant={THEME_TO_VARIANT[ev.theme] ?? "teal"}
+                      cityCode={cityCode(ev.city)}
+                      category={ev.city}
+                      title={ev.title}
+                      tier={order.tier?.name ?? "General Admission"}
+                      locationDate={ev.date ?? ""}
+                      price={formatCurrency(order.currency, order.total)}
+                      code={order.order_code}
+                    />
+                  </div>
+                </Link>
+                {statusLabel && (
+                  <Badge
+                    variant="mono"
+                    className={`absolute top-3 right-3 z-10 ${statusStyle}`}
+                  >
+                    {statusLabel}
+                  </Badge>
+                )}
+              </div>
             );
           })}
         </div>
