@@ -1,5 +1,6 @@
 export type TicketTier = {
-  id: string;
+  /** String slug for catalog/local events, numeric id for API events */
+  id: string | number;
   name: string;
   price: number;
   perks: string[];
@@ -7,6 +8,16 @@ export type TicketTier = {
 
 export type EventItem = {
   id: number;
+  /** Present on API events — the host's user id */
+  host_id?: number | null;
+  /** ISO timestamp from the API (used for edit prefill) */
+  starts_at?: string | null;
+  /** Host profile, included by the event detail endpoint */
+  host?: {
+    name: string;
+    venue_name: string | null;
+    bio: string | null;
+  } | null;
   title: string;
   city: string;
   neighborhood: string;

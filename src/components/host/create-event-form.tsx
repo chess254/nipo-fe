@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CITIES, GENRES, type City, type EventItem, type Genre } from "@/lib/events";
 import { useAppStore } from "@/components/store/app-store";
 import { useToast } from "@/components/feedback/toast-provider";
+import { createEvent, getEvent, updateEvent } from "@/lib/api/events";
 import { EventArt } from "@/components/events/event-art";
 import { formatCurrency } from "@/lib/events";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +97,11 @@ function formatEventDate(value: string): string {
 export function CreateEventForm() {
   const router = useRouter();
   const { showToast } = useToast();
-  const { addCustomEvent } = useAppStore();
+  const { hydrated, user, addApiEvent, updateApiEvent } = useAppStore();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+  const [editing, setEditing] = useState<EventItem | null>(null);
+  const [editLoading, setEditLoading] = useState(!!editId);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -114,9 +119,70 @@ export function CreateEventForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const currency = CITY_CURRENCY[city] ?? "KES";
-  const previewId = 900000 + title.length * 31 + city.length * 7;
+  const previewId =
+    editing?.id ?? 900000 + title.length * 31 + city.length * 7;
   const dateDisplay = useMemo(() => formatEventDate(dateValue), [dateValue]);
   const [minDateTime, setMinDateTime] = useState("");
+
+  // Load the event for edit mode and verify ownership
+  useEffect(() => {
+    if (!editId || !hydrated || !user) return;
+    let cancelled = false;
+    getEvent(Number(editId)).then((ev) => {
+      if (cancelled) return;
+      if (!ev || ev.host_id !== user.id) {
+        showToast("You can only edit your own events");
+        router.replace("/my-events");
+        return;
+      }
+      setEditing(ev);
+      setTitle(ev.title);
+      setDescription(ev.description ?? "");
+      setCity(ev.city as City);
+      setNeighborhood(ev.neighborhood);
+      setGenre(ev.genre as Genre);
+      setVenue(ev.venue);
+      setAddress(ev.address ?? "");
+      setDoorsOpen(ev.doorsOpen === "TBA" ? "" : (ev.doorsOpen ?? ""));
+      setAgeLimit(ev.ageLimit ?? "");
+      setLineup(ev.lineup.join("\n"));
+      setTheme(ev.theme);
+      setTiers(
+        ev.tiers.map((t) => ({
+          name: t.name,
+          price: String(t.price),
+          // Strip perks the form adds automatically so they don't duplicate
+          perks: t.perks
+            .filter((p) => p !== "Digital pass" && p !== "Mobile money checkout")
+            .join(", "),
+        })),
+      );
+      if (ev.starts_at) {
+        const d = new Date(ev.starts_at);
+        if (!Number.isNaN(d.getTime())) {
+          const pad = (n: number) => String(n).padStart(2, "0");
+          setDateValue(
+            `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+          );
+        }
+      }
+      setEditLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [editId, hydrated, user, router, showToast]);
+
+  // Hosting requires a signed-in host account
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!user) {
+      router.replace("/login?next=/create-event");
+    } else if (user.role !== "host") {
+      showToast("Only host accounts can create events");
+      router.replace("/#discover");
+    }
+  }, [hydrated, user, router, showToast]);
 
   // Date.now() can't run during prerender — set the picker's min on mount
   useEffect(() => {
@@ -185,7 +251,7 @@ export function CreateEventForm() {
     return next;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const found = validate();
@@ -239,10 +305,82 @@ export function CreateEventForm() {
       tiers: parsedTiers,
     };
 
-    addCustomEvent(event);
-    showToast("Event published — it's live on Nipo!");
-    router.push(`/events/${id}`);
+    // Events live on the API — if it's unreachable we can't publish
+    try {
+      if (editing) {
+        const updated = await updateEvent(editing.id, {
+          title: event.title,
+          city: event.city,
+          neighborhood: event.neighborhood,
+          genre: event.genre,
+          description: event.description,
+          venue: event.venue,
+          address: event.address,
+          doors_open: event.doorsOpen === "TBA" ? undefined : event.doorsOpen,
+          age_limit: event.ageLimit,
+          lineup: event.lineup,
+          theme: event.theme,
+          currency: event.currency,
+          starts_at: new Date(dateValue).toISOString(),
+          tiers: parsedTiers.map((t) => ({
+            name: t.name,
+            price: t.price,
+            perks: t.perks,
+          })),
+        });
+        updateApiEvent(updated);
+        showToast("Event updated");
+        router.push(`/events/${editing.id}`);
+        return;
+      }
+
+      const created = await createEvent({
+        title: event.title,
+        city: event.city,
+        neighborhood: event.neighborhood,
+        genre: event.genre,
+        description: event.description,
+        venue: event.venue,
+        address: event.address,
+        doors_open: event.doorsOpen === "TBA" ? undefined : event.doorsOpen,
+        age_limit: event.ageLimit,
+        lineup: event.lineup,
+        theme: event.theme,
+        currency: event.currency,
+        starts_at: new Date(dateValue).toISOString(),
+        tiers: parsedTiers.map((t) => ({
+          name: t.name,
+          price: t.price,
+          perks: t.perks,
+        })),
+      });
+      addApiEvent(created);
+      showToast("Event published — it's live on Nipo!");
+      router.push(`/events/${created.id}`);
+      return;
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Couldn't reach the server",
+      );
+      return;
+    }
   };
+
+  if (editLoading) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-6">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-64 rounded-2xl bg-sand-light dark:bg-basalt-surface border border-basalt/10 dark:border-sand/15 animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="h-96 rounded-2xl bg-sand-light dark:bg-basalt-surface border border-basalt/10 dark:border-sand/15 animate-pulse" />
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -511,7 +649,7 @@ export function CreateEventForm() {
           size="pill-lg"
           className="w-full rounded-xl shadow-md"
         >
-          Publish Event
+          {editing ? "Save Changes" : "Publish Event"}
         </Button>
       </div>
 

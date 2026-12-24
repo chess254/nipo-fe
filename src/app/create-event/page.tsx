@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AppProviders } from "@/components/app-providers";
 import { SiteHeader } from "@/components/site-header";
@@ -30,7 +31,13 @@ export default function CreateEventPage() {
           </p>
         </section>
         <section className="pb-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <CreateEventForm />
+          <Suspense
+            fallback={
+              <div className="h-96 rounded-2xl bg-sand-light dark:bg-basalt-surface border border-basalt/10 dark:border-sand/15 animate-pulse" />
+            }
+          >
+            <CreateEventForm />
+          </Suspense>
         </section>
       </main>
       <SiteFooter />

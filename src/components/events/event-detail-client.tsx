@@ -189,6 +189,14 @@ export function EventDetailClient({ event }: { event: EventItem }) {
                 </svg>
                 {event.address}
               </p>
+              {event.host && (
+                <p className="mt-3 text-xs font-mono uppercase tracking-wider text-basalt/50 dark:text-sand/50">
+                  Hosted by{" "}
+                  <span className="text-basalt dark:text-sand font-semibold normal-case tracking-normal">
+                    {event.host.venue_name || event.host.name}
+                  </span>
+                </p>
+              )}
               <Button
                 variant="basalt"
                 size="pill-sm"
