@@ -153,6 +153,15 @@ export function TicketsClient() {
                       price={formatCurrency(order.currency, order.total)}
                       code={order.order_code}
                     />
+                    {order.session && (
+                      <p className="mt-2 text-center font-mono text-[11px] uppercase tracking-wider text-basalt/50 dark:text-sand/50">
+                        {order.session.label
+                          ? `${order.session.label} — `
+                          : ""}
+                        {order.session.date}
+                        {order.session.time ? ` • ${order.session.time}` : ""}
+                      </p>
+                    )}
                   </div>
                 </Link>
                 {statusLabel && (

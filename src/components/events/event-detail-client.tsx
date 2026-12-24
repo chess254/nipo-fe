@@ -61,9 +61,21 @@ function InfoRow({
 
 export function EventDetailClient({ event }: { event: EventItem }) {
   const { showToast } = useToast();
-  const [tier, setTier] = useState<TicketTier>(event.tiers[0]);
+  const sessionById = new Map(
+    (event.sessions ?? []).map((s) => [s.id, s]),
+  );
+  const [tier, setTier] = useState<TicketTier>(
+    () =>
+      event.tiers.find((t) => t.available == null || t.available > 0) ??
+      event.tiers[0],
+  );
   const [checkoutEvent, setCheckoutEvent] = useState<EventItem | null>(null);
   const [checkoutTier, setCheckoutTier] = useState<string | undefined>();
+
+  const tierSessionLabel = (t: TicketTier) =>
+    t.session_id != null
+      ? (sessionById.get(t.session_id)?.label ?? "Session")
+      : null;
 
   const openCheckout = () => {
     setCheckoutEvent({ ...event, unitPrice: tier.price });
@@ -189,6 +201,26 @@ export function EventDetailClient({ event }: { event: EventItem }) {
                 </svg>
                 {event.address}
               </p>
+              {(event.sessions?.length ?? 0) > 1 && (
+                <div className="mt-5">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-basalt/50 dark:text-sand/50 mb-2">
+                    Dates
+                  </p>
+                  <ul className="space-y-1.5">
+                    {event.sessions!.map((s) => (
+                      <li
+                        key={s.id}
+                        className="text-sm font-medium text-basalt dark:text-sand flex items-center gap-2"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-teal-ocean dark:bg-brass-gold shrink-0" />
+                        {s.label ? `${s.label} — ` : ""}
+                        {s.date}
+                        {s.time ? ` • ${s.time}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {event.host && (
                 <p className="mt-3 text-xs font-mono uppercase tracking-wider text-basalt/50 dark:text-sand/50">
                   Hosted by{" "}
@@ -229,15 +261,20 @@ export function EventDetailClient({ event }: { event: EventItem }) {
                 <div className="space-y-2.5">
                   {event.tiers.map((t) => {
                     const active = t.id === tier.id;
+                    const soldOut = t.available === 0;
+                    const sessionLabel = tierSessionLabel(t);
                     return (
                       <button
                         key={t.id}
                         type="button"
+                        disabled={soldOut}
                         onClick={() => setTier(t)}
                         className={`w-full text-left rounded-xl border-2 p-4 transition-all ${
-                          active
-                            ? "border-teal-ocean bg-teal-ocean/10 dark:bg-teal-ocean/25"
-                            : "border-basalt/10 dark:border-sand/15 bg-white/50 dark:bg-basalt/50 hover:border-basalt/25 dark:hover:border-sand/25"
+                          soldOut
+                            ? "border-basalt/10 dark:border-sand/15 bg-basalt/5 dark:bg-basalt/40 opacity-60 cursor-not-allowed"
+                            : active
+                              ? "border-teal-ocean bg-teal-ocean/10 dark:bg-teal-ocean/25"
+                              : "border-basalt/10 dark:border-sand/15 bg-white/50 dark:bg-basalt/50 hover:border-basalt/25 dark:hover:border-sand/25"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-3">
@@ -247,6 +284,24 @@ export function EventDetailClient({ event }: { event: EventItem }) {
                           <span className="font-mono font-bold text-basalt dark:text-brass-gold">
                             {formatCurrency(event.currency, t.price)}
                           </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-3">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-basalt/45 dark:text-sand/45">
+                            {sessionLabel ? `${sessionLabel} only` : "All days"}
+                          </span>
+                          {t.available != null && (
+                            <span
+                              className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
+                                soldOut
+                                  ? "text-coral-sunset"
+                                  : t.available <= 10
+                                    ? "text-brass-gold"
+                                    : "text-basalt/45 dark:text-sand/45"
+                              }`}
+                            >
+                              {soldOut ? "Sold out" : `${t.available} left`}
+                            </span>
+                          )}
                         </div>
                         <ul className="mt-2 space-y-1">
                           {t.perks.map((perk) => (
@@ -279,9 +334,10 @@ export function EventDetailClient({ event }: { event: EventItem }) {
                   variant="coral"
                   size="pill-lg"
                   className="w-full mt-5 rounded-xl shadow-md"
+                  disabled={tier.available === 0}
                   onClick={openCheckout}
                 >
-                  Get Tickets
+                  {tier.available === 0 ? "Sold Out" : "Get Tickets"}
                 </Button>
                 <p className="mt-3 text-center text-[11px] text-basalt/50 dark:text-sand/50 font-mono">
                   Instant M-Pesa &amp; Airtel Money checkout

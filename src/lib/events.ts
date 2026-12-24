@@ -1,9 +1,23 @@
+export type EventSession = {
+  id: number;
+  starts_at: string | null;
+  date: string | null;
+  time: string | null;
+  label: string | null;
+  sort_order: number;
+};
+
 export type TicketTier = {
   /** String slug for catalog/local events, numeric id for API events */
   id: string | number;
   name: string;
   price: number;
   perks: string[];
+  /** API fields — null capacity = unlimited, null session = all days */
+  capacity?: number | null;
+  session_id?: number | null;
+  /** Remaining tickets (paid + active pending deducted); null = unlimited */
+  available?: number | null;
 };
 
 export type EventItem = {
@@ -21,6 +35,10 @@ export type EventItem = {
   /** Sales aggregates — only present on the host's "my events" payload */
   tickets_sold?: number;
   paid_revenue?: number;
+  /** Event-wide ticket ceiling (null = unlimited) */
+  capacity?: number | null;
+  /** Per-day sessions for multi-day events */
+  sessions?: EventSession[];
   title: string;
   city: string;
   neighborhood: string;

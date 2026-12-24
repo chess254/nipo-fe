@@ -34,9 +34,23 @@ const THEMES: { id: EventItem["theme"]; label: string }[] = [
   { id: "pattern-brass", label: "Brass Gold" },
 ];
 
-type TierDraft = { name: string; price: string; perks: string };
+type SessionDraft = { startsAt: string; label: string };
+type TierDraft = {
+  name: string;
+  price: string;
+  perks: string;
+  capacity: string;
+  /** "" = all days, otherwise index into the sessions list */
+  sessionIndex: string;
+};
 
-const EMPTY_TIER: TierDraft = { name: "", price: "", perks: "" };
+const EMPTY_TIER: TierDraft = {
+  name: "",
+  price: "",
+  perks: "",
+  capacity: "",
+  sessionIndex: "",
+};
 
 function Field({
   label,
@@ -78,6 +92,14 @@ function fieldInputClass(hasError: boolean) {
   }`;
 }
 
+/** ISO timestamp → "YYYY-MM-DDTHH:mm" for the date-time picker */
+function toPickerValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** "2026-07-18T16:00" → "Sat, 18 Jul • 4:00 PM" */
 function formatEventDate(value: string): string {
   const d = new Date(value);
@@ -116,6 +138,8 @@ export function CreateEventForm() {
   const [lineup, setLineup] = useState("");
   const [theme, setTheme] = useState<EventItem["theme"]>("pattern-coral");
   const [tiers, setTiers] = useState<TierDraft[]>([EMPTY_TIER]);
+  const [extraSessions, setExtraSessions] = useState<SessionDraft[]>([]);
+  const [eventCapacity, setEventCapacity] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const currency = CITY_CURRENCY[city] ?? "KES";
@@ -147,17 +171,39 @@ export function CreateEventForm() {
       setAgeLimit(ev.ageLimit ?? "");
       setLineup(ev.lineup.join("\n"));
       setTheme(ev.theme);
+      // Multi-day events: session[0] maps to the primary date picker,
+      // the rest become extra session rows. Tier session_id resolves
+      // back to its index in the sessions array.
+      const evSessions = ev.sessions ?? [];
+      if (evSessions.length > 1) {
+        setExtraSessions(
+          evSessions.slice(1).map((s) => ({
+            startsAt: s.starts_at ? toPickerValue(s.starts_at) : "",
+            label: s.label ?? "",
+          })),
+        );
+      }
+      const sessionIndexOf = (sessionId?: number | null) => {
+        if (sessionId == null) return "";
+        const idx = evSessions.findIndex((s) => s.id === sessionId);
+        return idx > 0 ? String(idx) : "";
+      };
       setTiers(
         ev.tiers.map((t) => ({
           name: t.name,
           price: String(t.price),
+          capacity: t.capacity != null ? String(t.capacity) : "",
+          sessionIndex: sessionIndexOf(t.session_id),
           // Strip perks the form adds automatically so they don't duplicate
           perks: t.perks
             .filter((p) => p !== "Digital pass" && p !== "Mobile money checkout")
             .join(", "),
         })),
       );
-      if (ev.starts_at) {
+      setEventCapacity(ev.capacity != null ? String(ev.capacity) : "");
+      if (evSessions[0]?.starts_at) {
+        setDateValue(toPickerValue(evSessions[0].starts_at));
+      } else if (ev.starts_at) {
         const d = new Date(ev.starts_at);
         if (!Number.isNaN(d.getTime())) {
           const pad = (n: number) => String(n).padStart(2, "0");
@@ -204,6 +250,16 @@ export function CreateEventForm() {
     [tiers],
   );
 
+  // Display labels for the per-tier day selector — index 0 is the
+  // primary date picker, extras follow in order.
+  const sessionLabels = useMemo(() => {
+    const labels = ["Day 1"];
+    extraSessions.forEach((s, i) =>
+      labels.push(s.label.trim() || `Day ${i + 2}`),
+    );
+    return labels;
+  }, [extraSessions]);
+
   const updateTier = (i: number, patch: Partial<TierDraft>) => {
     setTiers((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...patch } : t)));
   };
@@ -246,6 +302,34 @@ export function CreateEventForm() {
         (t) => !t.name.trim() || !(Number(t.price) > 0),
       );
       if (bad) next.tiers = "Each tier needs a name and a price above 0";
+      const badCapacity = touchedTiers.some(
+        (t) => t.capacity.trim() !== "" && !(Number(t.capacity) > 0),
+      );
+      if (badCapacity) next.tiers = "Capacity must be a number above 0";
+      const sessionCount = 1 + extraSessions.filter((s) => s.startsAt).length;
+      const badSession = touchedTiers.some(
+        (t) =>
+          t.sessionIndex !== "" &&
+          (!Number.isInteger(Number(t.sessionIndex)) ||
+            Number(t.sessionIndex) < 0 ||
+            Number(t.sessionIndex) >= sessionCount),
+      );
+      if (badSession) next.tiers = "A tier points at a date that doesn't exist";
+    }
+
+    extraSessions.forEach((s, i) => {
+      if (!s.startsAt) {
+        next[`session-${i}`] = "Pick a date & time for this day";
+      } else {
+        const d = new Date(s.startsAt);
+        if (Number.isNaN(d.getTime()) || d.getTime() <= Date.now()) {
+          next[`session-${i}`] = "Sessions must be in the future";
+        }
+      }
+    });
+
+    if (eventCapacity.trim() !== "" && !(Number(eventCapacity) > 0)) {
+      next.capacity = "Total capacity must be a number above 0";
     }
 
     return next;
@@ -305,55 +389,60 @@ export function CreateEventForm() {
       tiers: parsedTiers,
     };
 
+    // Sessions: index 0 is the primary date, extras follow in order —
+    // tier session_index refers to this combined array.
+    const sessionPayload = [
+      { starts_at: new Date(dateValue).toISOString() },
+      ...extraSessions
+        .filter((s) => s.startsAt)
+        .map((s) => ({
+          starts_at: new Date(s.startsAt).toISOString(),
+          label: s.label.trim() || undefined,
+        })),
+    ];
+
+    const apiTiers = parsedTiers.map((t, i) => {
+      const draft = validTiers[i];
+      return {
+        name: t.name,
+        price: t.price,
+        perks: t.perks,
+        capacity: draft.capacity.trim() ? Math.round(Number(draft.capacity)) : undefined,
+        session_index:
+          draft.sessionIndex !== "" ? Number(draft.sessionIndex) : undefined,
+      };
+    });
+
+    const payload = {
+      title: event.title,
+      city: event.city,
+      neighborhood: event.neighborhood,
+      genre: event.genre,
+      description: event.description,
+      venue: event.venue,
+      address: event.address,
+      doors_open: event.doorsOpen === "TBA" ? undefined : event.doorsOpen,
+      age_limit: event.ageLimit,
+      lineup: event.lineup,
+      theme: event.theme,
+      currency: event.currency,
+      starts_at: new Date(dateValue).toISOString(),
+      capacity: eventCapacity.trim() ? Math.round(Number(eventCapacity)) : undefined,
+      sessions: sessionPayload,
+      tiers: apiTiers,
+    };
+
     // Events live on the API — if it's unreachable we can't publish
     try {
       if (editing) {
-        const updated = await updateEvent(editing.id, {
-          title: event.title,
-          city: event.city,
-          neighborhood: event.neighborhood,
-          genre: event.genre,
-          description: event.description,
-          venue: event.venue,
-          address: event.address,
-          doors_open: event.doorsOpen === "TBA" ? undefined : event.doorsOpen,
-          age_limit: event.ageLimit,
-          lineup: event.lineup,
-          theme: event.theme,
-          currency: event.currency,
-          starts_at: new Date(dateValue).toISOString(),
-          tiers: parsedTiers.map((t) => ({
-            name: t.name,
-            price: t.price,
-            perks: t.perks,
-          })),
-        });
+        const updated = await updateEvent(editing.id, payload);
         updateApiEvent(updated);
         showToast("Event updated");
         router.push(`/events/${editing.id}`);
         return;
       }
 
-      const created = await createEvent({
-        title: event.title,
-        city: event.city,
-        neighborhood: event.neighborhood,
-        genre: event.genre,
-        description: event.description,
-        venue: event.venue,
-        address: event.address,
-        doors_open: event.doorsOpen === "TBA" ? undefined : event.doorsOpen,
-        age_limit: event.ageLimit,
-        lineup: event.lineup,
-        theme: event.theme,
-        currency: event.currency,
-        starts_at: new Date(dateValue).toISOString(),
-        tiers: parsedTiers.map((t) => ({
-          name: t.name,
-          price: t.price,
-          perks: t.perks,
-        })),
-      });
+      const created = await createEvent(payload);
       addApiEvent(created);
       showToast("Event published — it's live on Nipo!");
       router.push(`/events/${created.id}`);
@@ -515,6 +604,25 @@ export function CreateEventForm() {
                 className={inputClass}
               />
             </Field>
+            <Field label="Event capacity" hint="optional — total tickets across all tiers">
+              <Input
+                type="number"
+                min={1}
+                value={eventCapacity}
+                onChange={(e) => {
+                  setEventCapacity(e.target.value);
+                  clearError("capacity");
+                }}
+                placeholder="Unlimited"
+                aria-invalid={!!errors.capacity}
+                className={fieldInputClass(!!errors.capacity)}
+              />
+              {errors.capacity && (
+                <p className="mt-1.5 text-xs font-medium text-coral-sunset">
+                  {errors.capacity}
+                </p>
+              )}
+            </Field>
             <Field label="Lineup" hint="one per line, optional">
               <textarea
                 value={lineup}
@@ -524,6 +632,91 @@ export function CreateEventForm() {
                 className={`${inputClass} w-full resize-y`}
               />
             </Field>
+          </div>
+
+          {/* Multi-day sessions — index 0 is the Date & time field above */}
+          <div className="border-t border-dashed border-basalt/15 dark:border-sand/15 pt-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-basalt/60 dark:text-sand/60">
+                More dates
+                <span className="ml-2 font-normal normal-case tracking-normal text-basalt/40 dark:text-sand/40">
+                  optional — for multi-day events
+                </span>
+              </span>
+              {extraSessions.length < 29 && (
+                <Button
+                  type="button"
+                  variant="provider"
+                  size="provider"
+                  onClick={() =>
+                    setExtraSessions((prev) => [...prev, { startsAt: "", label: "" }])
+                  }
+                >
+                  + Add a day
+                </Button>
+              )}
+            </div>
+            {extraSessions.length > 0 && (
+              <div className="space-y-3">
+                {extraSessions.map((s, i) => {
+                  const sessionNum = i + 2; // day 1 is the primary picker
+                  return (
+                    <div
+                      key={i}
+                      className="rounded-xl border border-basalt/10 dark:border-sand/15 bg-white/50 dark:bg-basalt/50 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-basalt/50 dark:text-sand/50">
+                          Day {sessionNum}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExtraSessions((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
+                          className="text-xs font-mono text-coral-sunset hover:text-coral-dark font-bold"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <DateTimePicker
+                          value={s.startsAt}
+                          onChange={(v) =>
+                            setExtraSessions((prev) =>
+                              prev.map((p, idx) =>
+                                idx === i ? { ...p, startsAt: v } : p,
+                              ),
+                            )
+                          }
+                          min={minDateTime}
+                          invalid={!!errors[`session-${i}`]}
+                        />
+                        <Input
+                          value={s.label}
+                          onChange={(e) =>
+                            setExtraSessions((prev) =>
+                              prev.map((p, idx) =>
+                                idx === i ? { ...p, label: e.target.value } : p,
+                              ),
+                            )
+                          }
+                          placeholder={`Label (e.g. Day ${sessionNum} — Main Stage)`}
+                          className={inputClass}
+                        />
+                      </div>
+                      {errors[`session-${i}`] && (
+                        <p className="text-xs font-medium text-coral-sunset">
+                          {errors[`session-${i}`]}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -595,6 +788,38 @@ export function CreateEventForm() {
                     placeholder="Perks, comma separated"
                     className={fieldInputClass(false)}
                   />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={tier.capacity}
+                    onChange={(e) => {
+                      updateTier(i, { capacity: e.target.value });
+                      clearError("tiers");
+                    }}
+                    placeholder="Capacity (blank = unlimited)"
+                    aria-invalid={tierInvalid}
+                    className={fieldInputClass(tierInvalid)}
+                  />
+                  <Select
+                    value={tier.sessionIndex || "all"}
+                    onValueChange={(v) =>
+                      updateTier(i, { sessionIndex: v === "all" ? "" : String(v) })
+                    }
+                  >
+                    <SelectTrigger className={`${fieldInputClass(false)} w-full`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All days</SelectItem>
+                      {sessionLabels.map((label, idx) => (
+                        <SelectItem key={idx} value={String(idx)}>
+                          {label} only
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               );

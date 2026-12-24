@@ -38,7 +38,20 @@ export type CreateEventPayload = {
   theme: EventItem["theme"];
   currency: string;
   starts_at: string;
-  tiers: { name: string; price: number; perks?: string[] }[];
+  capacity?: number | null;
+  sessions?: {
+    starts_at: string;
+    label?: string;
+    sort_order?: number;
+  }[];
+  tiers: {
+    name: string;
+    price: number;
+    perks?: string[];
+    capacity?: number;
+    /** Index into sessions[] — omit/null for an all-days pass */
+    session_index?: number;
+  }[];
 };
 
 export type CreateOrderPayload = {
@@ -60,6 +73,8 @@ export type CreatedOrder = {
   provider: string;
   tier: string | null;
   event: string | null;
+  session?: { id: number; label: string | null; date: string | null } | null;
+  reserved_until?: string | null;
 };
 
 export type ApiOrder = {
@@ -75,6 +90,13 @@ export type ApiOrder = {
   user_id?: number | null;
   purchased_at: string | null;
   paid_at?: string | null;
+  reserved_until?: string | null;
+  session?: {
+    id: number;
+    label: string | null;
+    date: string | null;
+    time?: string | null;
+  } | null;
   tier: { id: number; name: string } | null;
   event: {
     id: number;
