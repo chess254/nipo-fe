@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAppStore } from "@/components/store/app-store";
 import { TicketStub, type TicketVariant } from "@/components/tickets/ticket-stub";
 import { fetchMyOrders } from "@/lib/api/orders";
-import { openReceipt } from "@/lib/api/accounting";
+import { openCreditNote, openReceipt } from "@/lib/api/accounting";
 import type { ApiOrder } from "@/lib/api/types";
 import { formatCurrency, type EventItem } from "@/lib/events";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -177,6 +177,21 @@ export function TicketsClient() {
                         className="mt-2 block w-full text-center font-mono text-[11px] font-bold uppercase tracking-wider text-teal-ocean dark:text-brass-gold hover:underline"
                       >
                         View receipt
+                      </button>
+                    )}
+                    {(status === "refunded" ||
+                      (order.refunded_amount ?? 0) > 0) && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openCreditNote(order.id).catch(() =>
+                            showToast("Could not open credit note"),
+                          );
+                        }}
+                        className="mt-1 block w-full text-center font-mono text-[11px] font-bold uppercase tracking-wider text-coral-sunset hover:underline"
+                      >
+                        View credit note
                       </button>
                     )}
                   </div>

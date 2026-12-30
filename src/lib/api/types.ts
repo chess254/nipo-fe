@@ -80,6 +80,8 @@ export type CreatedOrder = {
 export type ApiOrder = {
   id: number;
   order_code: string;
+  invoice_number?: string | null;
+  refunded_amount?: number;
   status: string;
   quantity: number;
   unit_price: number;

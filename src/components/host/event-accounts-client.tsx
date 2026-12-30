@@ -27,12 +27,25 @@ import { Input } from "@/components/ui/input";
 const ACCOUNT_LABELS: Record<string, string> = {
   "1000": "Collections",
   "1100": "Host payable",
+  "1200": "Funds held",
+  "2000": "Owner equity",
+  "2300": "VAT payable",
   "4000": "Commission",
   "4100": "Service fees",
   "5000": "Processing fees",
   "5100": "Refunds",
   "5200": "Expense recoveries",
 };
+
+const ENTRY_TYPES = [
+  "sale",
+  "refund",
+  "chargeback",
+  "payout",
+  "expense",
+  "adjustment",
+  "reversal",
+];
 
 function money(currency: string, n: number) {
   return formatCurrency(currency, n);
@@ -51,26 +64,38 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
   const [loading, setLoading] = useState(true);
 
   const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutDestination, setPayoutDestination] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expenseDesc, setExpenseDesc] = useState("");
+  const [stmtFrom, setStmtFrom] = useState("");
+  const [stmtTo, setStmtTo] = useState("");
+  const [ledgerType, setLedgerType] = useState("");
+  const [ledgerSession, setLedgerSession] = useState("");
   const [busy, setBusy] = useState(false);
 
   const currency = accounts?.currency ?? event?.currency ?? "KES";
 
+  const loadLedger = useCallback(async () => {
+    const entries = await fetchEventLedger(eventId, {
+      type: ledgerType || undefined,
+      sessionId: ledgerSession ? Number(ledgerSession) : undefined,
+    });
+    setLedger(entries);
+  }, [eventId, ledgerType, ledgerSession]);
+
   const load = useCallback(async () => {
-    const [ev, acc, statement, entries, pays] = await Promise.all([
+    const [ev, acc, statement, pays] = await Promise.all([
       getEvent(eventId),
       fetchEventAccounts(eventId),
       fetchIncomeStatement(eventId),
-      fetchEventLedger(eventId),
       fetchEventPayouts(eventId),
     ]);
     setEvent(ev);
     setAccounts(acc);
     setPnl(statement);
-    setLedger(entries);
     setPayouts(pays);
-  }, [eventId]);
+    await loadLedger();
+  }, [eventId, loadLedger]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -88,14 +113,26 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
       .finally(() => setLoading(false));
   }, [hydrated, user, router, showToast, load]);
 
+  // Re-fetch the ledger when type/session filters change.
+  useEffect(() => {
+    if (loading || !event) return;
+    loadLedger().catch(() => {});
+  }, [loading, event, loadLedger]);
+
   const submitPayout = async () => {
     const amount = Number(payoutAmount);
     if (!amount || amount <= 0) return showToast("Enter a payout amount");
     setBusy(true);
     try {
-      await requestPayout(eventId, amount);
+      await requestPayout(
+        eventId,
+        amount,
+        undefined,
+        payoutDestination.trim() || undefined,
+      );
       showToast("Payout requested — awaiting approval");
       setPayoutAmount("");
+      setPayoutDestination("");
       await load();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Payout failed");
@@ -169,12 +206,31 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
             {event.date} • {currency} books
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="date"
+            value={stmtFrom}
+            onChange={(e) => setStmtFrom(e.target.value)}
+            className="rounded-lg border border-basalt/15 dark:border-sand/20 bg-white/60 dark:bg-basalt/60 px-3 py-1.5 text-xs"
+            aria-label="Statement from date"
+          />
+          <input
+            type="date"
+            value={stmtTo}
+            onChange={(e) => setStmtTo(e.target.value)}
+            className="rounded-lg border border-basalt/15 dark:border-sand/20 bg-white/60 dark:bg-basalt/60 px-3 py-1.5 text-xs"
+            aria-label="Statement to date"
+          />
           <Button
             variant="provider"
             size="pill-sm"
             className="rounded-lg"
-            onClick={() => openStatement(eventId, "html").catch((e) => showToast(e.message))}
+            onClick={() =>
+              openStatement(eventId, "html", {
+                from: stmtFrom || undefined,
+                to: stmtTo || undefined,
+              }).catch((e) => showToast(e.message))
+            }
           >
             Print statement
           </Button>
@@ -182,7 +238,12 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
             variant="basalt"
             size="pill-sm"
             className="rounded-lg"
-            onClick={() => openStatement(eventId, "pdf").catch((e) => showToast(e.message))}
+            onClick={() =>
+              openStatement(eventId, "pdf", {
+                from: stmtFrom || undefined,
+                to: stmtTo || undefined,
+              }).catch((e) => showToast(e.message))
+            }
           >
             Download PDF
           </Button>
@@ -190,8 +251,10 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {[
+          { label: "Gross sales", value: accounts.gross_sales ?? 0 },
+          { label: "Refunded", value: accounts.refunded_amount ?? 0 },
           { label: "Host payable", value: payable, accent: true },
           { label: "Commission earned", value: pnl?.revenue_total ?? 0 },
           { label: "Expenses", value: pnl?.expense_total ?? 0 },
@@ -243,6 +306,12 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
               Request
             </Button>
           </div>
+          <Input
+            value={payoutDestination}
+            onChange={(e) => setPayoutDestination(e.target.value)}
+            placeholder="Payout destination (M-Pesa till / phone)"
+            className="text-xs"
+          />
           {payouts.length > 0 && (
             <ul className="space-y-1.5 pt-2">
               {payouts.slice(0, 5).map((p) => (
@@ -252,6 +321,10 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
                 >
                   <span className="text-basalt/60 dark:text-sand/60">
                     #{p.id} • {p.created_at?.slice(0, 10)}
+                    {p.destination ? ` • ${p.destination}` : ""}
+                    {p.settle_after && p.status === "pending"
+                      ? ` • settles ${p.settle_after.slice(0, 10)}`
+                      : ""}
                   </span>
                   <span className="flex items-center gap-2">
                     <span>{money(p.currency, p.amount)}</span>
@@ -336,9 +409,41 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
 
       {/* Ledger */}
       <div className="rounded-2xl border border-basalt/10 dark:border-sand/15 bg-white/60 dark:bg-basalt/60 p-5">
-        <h2 className="font-display font-bold text-sm text-basalt dark:text-sand mb-3">
-          Journal entries
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <h2 className="font-display font-bold text-sm text-basalt dark:text-sand">
+            Journal entries
+          </h2>
+          <div className="flex gap-2">
+            <select
+              value={ledgerType}
+              onChange={(e) => setLedgerType(e.target.value)}
+              className="rounded-lg border border-basalt/15 dark:border-sand/20 bg-white/60 dark:bg-basalt/60 px-2 py-1 text-xs"
+              aria-label="Filter by entry type"
+            >
+              <option value="">All types</option>
+              {ENTRY_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            {(event.sessions?.length ?? 0) > 0 && (
+              <select
+                value={ledgerSession}
+                onChange={(e) => setLedgerSession(e.target.value)}
+                className="rounded-lg border border-basalt/15 dark:border-sand/20 bg-white/60 dark:bg-basalt/60 px-2 py-1 text-xs"
+                aria-label="Filter by session"
+              >
+                <option value="">All sessions</option>
+                {event.sessions!.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label ?? s.date ?? `Session ${s.id}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
         {ledger.length === 0 ? (
           <p className="text-xs text-basalt/50 dark:text-sand/50">
             No entries yet — they appear when orders are paid.
@@ -355,6 +460,9 @@ export function EventAccountsClient({ eventId }: { eventId: number }) {
                     <span className="font-mono text-xs font-bold text-basalt dark:text-sand">
                       {e.entry_number}
                     </span>
+                    <Badge variant="outline" className="ml-2 text-[10px]">
+                      {e.type}
+                    </Badge>
                     <span className="ml-3 text-xs text-basalt/60 dark:text-sand/60">
                       {e.entry_date} • {e.memo}
                     </span>
