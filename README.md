@@ -54,6 +54,7 @@ yarn dev                      # http://localhost:3000
 | `/tickets` | signed-in | Ticket passes, receipts, credit notes |
 | `/my-events` | host/admin | Host's events + sales aggregates |
 | `/my-events/[id]/accounts` | host/admin | Per-event books: ledger, payouts, expenses, statement PDF |
+| `/my-events/[id]/gate` | host/admin | Gate console: ticket/band scans, wristband pool, attendance |
 | `/admin` | admin only | Platform P&L, payout queue, aged payables, trial balance, settings, manual journal entries |
 | `/admin/docs` | admin only | Platform setup & operations documentation |
 
@@ -62,7 +63,7 @@ yarn dev                      # http://localhost:3000
 `src/lib/api/` wraps every backend call:
 
 - `client.ts` — `apiFetch` (bearer token from localStorage), `unwrap`
-- `events.ts`, `orders.ts`, `accounting.ts`, `auth.ts`, `types.ts`
+- `events.ts`, `orders.ts`, `accounting.ts`, `checkin.ts`, `auth.ts`, `types.ts`
 
 Authenticated documents (receipt/statement PDFs, credit notes) can't
 use `<a href>` (no Authorization header) — use

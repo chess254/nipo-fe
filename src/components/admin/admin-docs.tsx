@@ -1,3 +1,4 @@
+/* eslint-disable react/jsx-key -- doc tables embed JSX cells in row arrays */
 "use client";
 
 import { useEffect } from "react";
@@ -116,6 +117,7 @@ const NAV = [
   ["payments", "Payment providers"],
   ["accounting", "Accounting & fees"],
   ["ledger-rules", "Ledger rules"],
+  ["gate", "Gate check-in & bands"],
   ["documents", "Documents & PDFs"],
   ["security", "Security & roles"],
   ["api", "API map"],
@@ -425,7 +427,45 @@ DR 5000 Processing fees        150
             </P>
           </Section>
 
-          <Section id="documents" title="10. Documents & PDFs">
+          <Section id="gate" title="10. Gate check-in & wristbands">
+            <P>
+              Every paid order issues one <Code>Ticket</Code> per unit with a
+              unique <Code>TKT-…</Code> QR — attendees see one pass per person
+              on <Code>/tickets</Code>. Hosts run the gate console at{" "}
+              <Code>/my-events/{"{id}"}/gate</Code>.
+            </P>
+            <H3>Flow</H3>
+            <Table
+              head={["Step", "Endpoint", "Result"]}
+              rows={[
+                ["First entry", "POST /events/{id}/checkin {ticket_code}", "Admits + stamps first check-in"],
+                ["Issue band", "POST /events/{id}/tickets/band {ticket_code, band_code}", "Binds pool band to ticket"],
+                ["Re-entry", "POST /events/{id}/checkin/band {band_code}", "Admits on wristband — no ticket scan"],
+                ["Kill band", "POST /events/{id}/bands/{band}/deactivate", "Lost/stolen band dies instantly"],
+                ["Band pool", "POST /events/{id}/bands/generate {count, color?}", "Pre-printed unassigned codes"],
+              ]}
+            />
+            <H3>Rules</H3>
+            <Table
+              head={["Rule", "Behavior"]}
+              rows={[
+                ["Payment required", "Only paid orders yield valid tickets — unpaid/void reject"],
+                ["Double-scan guard", "Same ticket within 60s → duplicate_scan reject; later scans = re-entry"],
+                ["No checkout needed", "Active band IS the proof of entry — re-entry is allowed by design"],
+                ["Fake bands", "Codes must exist in the pre-issued pool; one band binds one ticket, can't rebind"],
+                ["Refunds", "Full refund voids tickets + voids their bands"],
+                ["Audit", "Every scan logged in check_ins with scanned_by/device/gate/reject_reason"],
+              ]}
+            />
+            <H3>Reports</H3>
+            <P>
+              <Code>GET /events/{"{id}"}/attendance</Code> — issued vs attended,
+              unique attendees, scans, re-entries, per-session.{" "}
+              <Code>GET /events/{"{id}"}/checkins</Code> — live gate feed.
+            </P>
+          </Section>
+
+          <Section id="documents" title="11. Documents & PDFs">
             <Table
               head={["Document", "Endpoint", "Formats"]}
               rows={[
@@ -442,7 +482,7 @@ DR 5000 Processing fees        150
             </P>
           </Section>
 
-          <Section id="security" title="11. Security & roles">
+          <Section id="security" title="12. Security & roles">
             <Table
               head={["Role", "Can do"]}
               rows={[
@@ -460,13 +500,14 @@ DR 5000 Processing fees        150
             </P>
           </Section>
 
-          <Section id="api" title="12. API map">
+          <Section id="api" title="13. API map">
             <Table
               head={["Area", "Endpoints"]}
               rows={[
                 ["Auth", "POST /register · /login · /logout · GET /user"],
                 ["Events", "GET /events · /events/mine · POST /events · GET|PUT|DELETE /events/{id}"],
                 ["Event books", "GET /events/{id}/accounts|ledger|reports/*|statement · POST /expenses · GET|POST /payouts"],
+                ["Gate", "POST /events/{id}/checkin|checkin/band|tickets/band|bands/generate|bands/{b}/deactivate · GET /events/{id}/bands|attendance|checkins|tickets/{o}/list"],
                 ["Orders", "GET|POST /orders · POST /orders/{id}/confirm|refund|chargeback · GET /orders/{id}/receipt|credit-note"],
                 ["Payouts (admin)", "GET /payouts · POST /payouts/{id}/pay|reject"],
                 ["Admin", "GET /admin/reports/* (incl. by-currency, aged-payables, CSV) · POST /admin/journal-entries · POST .../reverse · GET|PUT /admin/settings"],
@@ -479,7 +520,7 @@ DR 5000 Processing fees        150
             </P>
           </Section>
 
-          <Section id="deploy" title="13. Production checklist">
+          <Section id="deploy" title="14. Production checklist">
             <Table
               head={["Area", "Required"]}
               rows={[

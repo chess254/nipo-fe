@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAppStore } from "@/components/store/app-store";
 import { TicketStub, type TicketVariant } from "@/components/tickets/ticket-stub";
+import { OrderTicketQrs } from "@/components/tickets/order-ticket-qrs";
 import { fetchMyOrders } from "@/lib/api/orders";
 import { openCreditNote, openReceipt } from "@/lib/api/accounting";
 import type { ApiOrder } from "@/lib/api/types";
@@ -165,6 +166,7 @@ export function TicketsClient() {
                         {order.session.time ? ` • ${order.session.time}` : ""}
                       </p>
                     )}
+                    <OrderTicketQrs order={order} />
                     {status === "paid" && (
                       <button
                         type="button"
