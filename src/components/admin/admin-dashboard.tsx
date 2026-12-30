@@ -13,6 +13,9 @@ import {
   postJournalEntry,
   rejectPayout,
   downloadTrialBalanceCsv,
+  fetchAdminSettings,
+  updateAdminSettings,
+  type PlatformSetting,
   type AccountRow,
   type AgedPayables,
   type IncomeStatement,
@@ -117,6 +120,9 @@ export function AdminDashboard() {
   const [tbByCurrency, setTbByCurrency] = useState<TrialBalanceByCurrency>({});
   const [pnlByCurrency, setPnlByCurrency] = useState<Record<string, IncomeStatement>>({});
   const [aged, setAged] = useState<AgedPayables | null>(null);
+  const [settings, setSettings] = useState<PlatformSetting[]>([]);
+  const [settingsDraft, setSettingsDraft] = useState<Record<string, string>>({});
+  const [settingsBusy, setSettingsBusy] = useState(false);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [tab, setTab] = useState<"pending" | "all">("pending");
   const [loading, setLoading] = useState(true);
@@ -133,16 +139,23 @@ export function AdminDashboard() {
   ]);
 
   const load = useCallback(async (status: "pending" | "all") => {
-    const [tb, pnl, pays, agedPayables] = await Promise.all([
+    const [tb, pnl, pays, agedPayables, adminSettings] = await Promise.all([
       fetchPlatformTrialBalanceByCurrency(),
       fetchPlatformIncomeStatementByCurrency(),
       fetchAllPayouts(status === "pending" ? "pending" : undefined),
       fetchAgedPayables(),
+      fetchAdminSettings(),
     ]);
     setTbByCurrency(tb.data);
     setPnlByCurrency(pnl.data);
     setPayouts(pays);
     setAged(agedPayables);
+    setSettings(adminSettings);
+    setSettingsDraft(
+      Object.fromEntries(
+        adminSettings.map((s) => [s.param, s.value == null ? "" : String(s.value)]),
+      ),
+    );
   }, []);
 
   useEffect(() => {
@@ -171,6 +184,20 @@ export function AdminDashboard() {
       showToast(e instanceof Error ? e.message : "Action failed");
     } finally {
       setActing(null);
+    }
+  };
+
+  const saveSettings = async () => {
+    setSettingsBusy(true);
+    try {
+      const updated = await updateAdminSettings(settingsDraft);
+      setSettings(updated);
+      showToast("Settings saved — applies to new transactions");
+      await load(tab);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Could not save settings");
+    } finally {
+      setSettingsBusy(false);
     }
   };
 
@@ -227,6 +254,15 @@ export function AdminDashboard() {
           </h1>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="provider"
+            size="pill-sm"
+            className="rounded-lg"
+            nativeButton={false}
+            render={<Link href="/admin/docs" />}
+          >
+            Docs
+          </Button>
           <Button
             variant="provider"
             size="pill-sm"
@@ -423,6 +459,53 @@ export function AdminDashboard() {
               </tbody>
             </table>
           )}
+        </div>
+      )}
+
+      {/* Accounting settings */}
+      {settings.length > 0 && (
+        <div className="rounded-2xl border border-basalt/10 dark:border-sand/15 bg-white/60 dark:bg-basalt/60 p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display font-bold text-sm text-basalt dark:text-sand">
+                Accounting settings
+              </h2>
+              <p className="text-[11px] text-basalt/50 dark:text-sand/50 mt-0.5">
+                Applies to new transactions — posted ledger entries never change.
+              </p>
+            </div>
+            <Button
+              variant="coral"
+              size="pill-sm"
+              className="rounded-lg"
+              disabled={settingsBusy}
+              onClick={saveSettings}
+            >
+              {settingsBusy ? "Saving…" : "Save settings"}
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {settings.map((s) => (
+              <label key={s.param} className="block space-y-1">
+                <span className="text-xs font-bold text-basalt dark:text-sand">
+                  {s.label}
+                </span>
+                <Input
+                  type={s.type === "date" ? "date" : s.type === "number" || s.type === "integer" ? "number" : "text"}
+                  step={s.type === "number" ? "0.01" : undefined}
+                  min={s.min ?? undefined}
+                  max={s.max ?? undefined}
+                  value={settingsDraft[s.param] ?? ""}
+                  onChange={(e) =>
+                    setSettingsDraft((d) => ({ ...d, [s.param]: e.target.value }))
+                  }
+                />
+                <span className="block text-[11px] text-basalt/50 dark:text-sand/50 leading-snug">
+                  {s.description}
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
       )}
 

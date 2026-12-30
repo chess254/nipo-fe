@@ -302,6 +302,32 @@ export async function reverseJournalEntry(
   return unwrap(json);
 }
 
+export type PlatformSetting = {
+  key: string;
+  param: string;
+  label: string;
+  description: string;
+  type: "number" | "integer" | "string" | "date" | string;
+  min?: number | null;
+  max?: number | null;
+  value: string | number | null;
+};
+
+export async function fetchAdminSettings(): Promise<PlatformSetting[]> {
+  const res = await apiFetch<{ data: PlatformSetting[] }>(`/admin/settings`);
+  return res.data;
+}
+
+export async function updateAdminSettings(
+  values: Record<string, string | number | null>,
+): Promise<PlatformSetting[]> {
+  const res = await apiFetch<{ data: PlatformSetting[] }>(`/admin/settings`, {
+    method: "PUT",
+    body: JSON.stringify(values),
+  });
+  return res.data;
+}
+
 export async function fetchChartOfAccounts(): Promise<AccountRow[]> {
   // Derive the chart from an existing trial balance — every account
   // appears once it has activity; for the entry form we also accept
