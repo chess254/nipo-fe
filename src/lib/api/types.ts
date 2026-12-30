@@ -60,6 +60,8 @@ export type CreateOrderPayload = {
   quantity: number;
   provider: "mpesa" | "airtel_money";
   phone: string;
+  /** One name per ticket — optional, but all-or-nothing. */
+  attendee_names?: string[];
 };
 
 export type CreatedOrder = {

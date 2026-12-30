@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login, register } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
@@ -189,6 +190,17 @@ function LoginFormInner() {
                 className={inputClass}
               />
             </Field>
+          )}
+
+          {mode === "login" && (
+            <p className="text-right text-xs font-mono">
+              <Link
+                href="/forgot-password"
+                className="text-teal-ocean dark:text-brass-gold hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </p>
           )}
 
           <Button

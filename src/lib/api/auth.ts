@@ -24,6 +24,31 @@ export async function register(
   return json.user;
 }
 
+export async function forgotPassword(email: string): Promise<string> {
+  const json = await apiFetch<{ message: string }>("/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+  return json.message;
+}
+
+export async function resetPassword(
+  email: string,
+  token: string,
+  password: string,
+  passwordConfirmation: string,
+): Promise<void> {
+  await apiFetch("/reset-password", {
+    method: "POST",
+    body: JSON.stringify({
+      email,
+      token,
+      password,
+      password_confirmation: passwordConfirmation,
+    }),
+  });
+}
+
 export async function fetchMe(): Promise<ApiUser | null> {
   try {
     return unwrap(await apiFetch<ApiUser | { data: ApiUser }>("/user"));

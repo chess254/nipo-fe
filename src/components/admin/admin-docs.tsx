@@ -358,27 +358,32 @@ MAIL_FROM_NAME="Nipo"`}</Pre>
           </Section>
 
           <Section id="payments" title="7. Payment providers">
-            <H3>Current: simulated STK push</H3>
+            <H3>M-Pesa (Daraja) — integrated</H3>
             <P>
-              Checkout creates a <Code>pending</Code> order that reserves
-              inventory for 15 minutes.{" "}
-              <Code>POST /api/orders/{"{id}"}/confirm</Code> with{" "}
-              <Code>{"{ outcome: 'success' | 'failure' }"}</Code> settles it —
-              this stands in for the provider callback in development.
+              With <Code>MPESA_*</Code> env vars set, order placement fires a
+              real STK push (<Code>App\Services\MpesaService</Code>). Safaricom
+              POSTs the result to <Code>POST /api/webhooks/mpesa</Code> (public,
+              keyed on <Code>CheckoutRequestID</Code>) which runs the same{" "}
+              <Code>OrderService::confirmPayment()</Code> path — ledger, tickets
+              and receipt email are identical to the dev flow.
             </P>
-            <H3>Going live: Safaricom Daraja</H3>
             <Table
-              head={["Step", "Detail"]}
+              head={["Env var", "Purpose"]}
               rows={[
-                ["1. Credentials", "Daraja app + passkey (sandbox first)"],
-                ["2. Webhook", "Replace confirm endpoint with POST /api/webhooks/mpesa validating checkout_request_id"],
-                ["3. Settlement", "Call the same OrderService confirm path — ledger posting is unchanged"],
-                ["4. Providers", "PaymentProvider enum already supports mpesa / airtel"],
+                ["MPESA_CONSUMER_KEY / SECRET", "Daraja app OAuth credentials"],
+                ["MPESA_SHORTCODE", "Till/paybill receiving payments"],
+                ["MPESA_PASSKEY", "Lipa Na M-Pesa passkey (sandbox or prod)"],
+                ["MPESA_ENV", "sandbox | production"],
+                ["MPESA_CALLBACK_URL", "Public HTTPS URL Safaricom calls back"],
               ]}
             />
+            <H3>Fallback: simulated STK push</H3>
             <P>
-              The <Code>checkout_request_id</Code> on each order is the
-              idempotency key a real gateway should echo back.
+              When <Code>MPESA_*</Code> are unset (or for Airtel Money), orders
+              stay <Code>pending</Code> and{" "}
+              <Code>POST /api/orders/{"{id}"}/confirm</Code> with{" "}
+              <Code>{"{ outcome: 'success' | 'failure' }"}</Code> settles them —
+              the dev stand-in for a provider callback.
             </P>
           </Section>
 
@@ -434,8 +439,12 @@ DR 5000 Processing fees        150
             <P>
               Every paid order issues one <Code>Ticket</Code> per unit with a
               unique <Code>TKT-…</Code> QR — attendees see one pass per person
-              on <Code>/tickets</Code>. Hosts run the gate console at{" "}
-              <Code>/my-events/{"{id}"}/gate</Code>.
+              on <Code>/tickets</Code>. Buyers can optionally name each
+              attendee at checkout (<Code>attendee_names</Code> — all-or-nothing,
+              must match quantity); names print on the gate display and attendee
+              list. Hosts run the gate console at{" "}
+              <Code>/my-events/{"{id}"}/gate</Code> and the attendee roster at{" "}
+              <Code>/my-events/{"{id}"}/attendees</Code> (CSV export included).
             </P>
             <H3>Flow</H3>
             <Table
@@ -446,6 +455,7 @@ DR 5000 Processing fees        150
                 ["Re-entry", "POST /events/{id}/checkin/band {band_code}", "Admits on wristband — no ticket scan"],
                 ["Kill band", "POST /events/{id}/bands/{band}/deactivate", "Lost/stolen band dies instantly"],
                 ["Band pool", "POST /events/{id}/bands/generate {count, color?}", "Pre-printed unassigned codes"],
+                ["Attendee list", "GET /events/{id}/attendees?format=csv", "Paid orders + check-in counts (host/admin)"],
               ]}
             />
             <H3>Rules</H3>
@@ -464,7 +474,10 @@ DR 5000 Processing fees        150
             <P>
               <Code>GET /events/{"{id}"}/attendance</Code> — issued vs attended,
               unique attendees, scans, re-entries, per-session.{" "}
-              <Code>GET /events/{"{id}"}/checkins</Code> — live gate feed.
+              <Code>GET /events/{"{id}"}/checkins</Code> — live gate feed.{" "}
+              <Code>GET /events/{"{id}"}/attendees</Code> — every paid order&apos;s
+              buyer/contact/tier/attendee names + attended count;{" "}
+              <Code>?format=csv</Code> streams a spreadsheet.
             </P>
           </Section>
 
@@ -496,7 +509,12 @@ DR 5000 Processing fees        150
             />
             <P>
               Auth is Sanctum bearer tokens (<Code>POST /api/login</Code> →
-              token). Registration rejects <Code>admin</Code> role. Event
+              token). Registration rejects <Code>admin</Code> role. Password
+              reset: <Code>POST /api/forgot-password</Code> emails a link to{" "}
+              <Code>{"{FRONTEND_URL}"}/reset-password?token=…&email=…</Code>{" "}
+              (always 200 — no account enumeration);{" "}
+              <Code>POST /api/reset-password</Code> completes it and revokes all
+              existing tokens. Event
               books are gated by owner-or-admin checks per request. Tokens
               should be short-lived in production and rotated on logout
               (logout deletes the token).
@@ -507,10 +525,11 @@ DR 5000 Processing fees        150
             <Table
               head={["Area", "Endpoints"]}
               rows={[
-                ["Auth", "POST /register · /login · /logout · GET /user"],
+                ["Auth", "POST /register · /login · /logout · GET /user · POST /forgot-password · /reset-password"],
                 ["Events", "GET /events · /events/mine · POST /events · GET|PUT|DELETE /events/{id}"],
                 ["Event books", "GET /events/{id}/accounts|ledger|reports/*|statement · POST /expenses · GET|POST /payouts"],
-                ["Gate", "POST /events/{id}/checkin|checkin/band|tickets/band|bands/generate|bands/{b}/deactivate · GET /events/{id}/bands|attendance|checkins|tickets/{o}/list"],
+                ["Gate", "POST /events/{id}/checkin|checkin/band|tickets/band|bands/generate|bands/{b}/deactivate · GET /events/{id}/bands|attendance|checkins|attendees|tickets/{o}/list"],
+                ["Payments", "POST /webhooks/mpesa (public) — Daraja callback; dev fallback POST /orders/{id}/confirm"],
                 ["Orders", "GET|POST /orders · POST /orders/{id}/confirm|refund|chargeback · GET /orders/{id}/receipt|credit-note"],
                 ["Payouts (admin)", "GET /payouts · POST /payouts/{id}/pay|settle|reject — pay→processing (in transit), settle→paid"],
                 ["Admin", "GET /admin/reports/* (incl. by-currency, aged-payables, CSV) · POST /admin/journal-entries · POST .../reverse · GET|PUT /admin/settings"],
@@ -534,7 +553,7 @@ DR 5000 Processing fees        150
                 ["Mail", "Real SMTP — receipts & payout alerts depend on it"],
                 ["CORS", "FRONTEND_URL + SANCTUM_STATEFUL_DOMAINS = prod domain"],
                 ["Accounting", "Set NIPO_* envs or configure in admin UI; set KRA PIN"],
-                ["Payments", "Daraja credentials + webhook (replaces dev confirm endpoint)"],
+                ["Payments", "MPESA_* credentials + public HTTPS MPESA_CALLBACK_URL"],
                 ["Backups", "DB snapshots; journal entries are immutable — back up often"],
               ]}
             />

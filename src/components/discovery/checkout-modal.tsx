@@ -64,6 +64,7 @@ function CheckoutModalContent({
   const [qty, setQty] = useState(1);
   const [provider, setProvider] = useState<string>("M-Pesa");
   const [phone, setPhone] = useState("+254 712 345 678");
+  const [names, setNames] = useState<string[]>([""]);
   const [orderCode, setOrderCode] = useState("");
   const [finalCode, setFinalCode] = useState("");
   const stkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,7 +81,13 @@ function CheckoutModalContent({
   const total = event.unitPrice * qty;
 
   const updateQty = (delta: number) => {
-    setQty((q) => Math.max(1, Math.min(10, q + delta)));
+    setQty((q) => {
+      const next = Math.max(1, Math.min(10, q + delta));
+      setNames((n) =>
+        Array.from({ length: next }, (_, i) => n[i] ?? ""),
+      );
+      return next;
+    });
   };
 
   const completePurchase = async () => {
@@ -103,6 +110,10 @@ function CheckoutModalContent({
           quantity: qty,
           provider: provider === "M-Pesa" ? "mpesa" : "airtel_money",
           phone: normalizedPhone || "+254700000000",
+          // All-or-nothing: send names only when every ticket is named.
+          ...(names.every((n) => n.trim() !== "")
+            ? { attendee_names: names.map((n) => n.trim()) }
+            : {}),
         });
         const settled = await confirmOrderPayment(pending.id, "success");
         if (settled.status !== "paid") {
@@ -263,6 +274,28 @@ function CheckoutModalContent({
               onChange={(e) => setPhone(e.target.value)}
               className="h-auto border border-basalt/15 dark:border-sand/20 bg-white/70 dark:bg-basalt/80 rounded-xl px-4 py-3 font-mono text-sm text-basalt dark:text-sand focus-visible:ring-0 focus-visible:border-teal-ocean dark:focus-visible:border-brass-gold focus:border-teal-ocean dark:focus:border-brass-gold"
             />
+          </div>
+
+          {/* Attendee names — one per ticket (optional) */}
+          <div className="mb-6">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-basalt/60 dark:text-sand/60 block mb-1.5">
+              Attendee names {qty > 1 ? `(one per ticket, optional)` : "(optional)"}
+            </span>
+            <div className="space-y-2">
+              {names.map((n, i) => (
+                <Input
+                  key={i}
+                  value={n}
+                  onChange={(e) =>
+                    setNames((arr) =>
+                      arr.map((v, j) => (j === i ? e.target.value : v)),
+                    )
+                  }
+                  placeholder={`Attendee ${i + 1} full name`}
+                  className="h-auto border border-basalt/15 dark:border-sand/20 bg-white/70 dark:bg-basalt/80 rounded-xl px-4 py-2.5 font-mono text-sm text-basalt dark:text-sand focus-visible:ring-0 focus-visible:border-teal-ocean dark:focus-visible:border-brass-gold"
+                />
+              ))}
+            </div>
           </div>
 
           <Button

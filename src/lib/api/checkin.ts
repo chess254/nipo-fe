@@ -1,8 +1,9 @@
-import { apiFetch } from "./client";
+import { API_URL, apiFetch, getAuthToken } from "./client";
 
 export type GateTicket = {
   id: number;
   ticket_code: string;
+  attendee_name?: string | null;
   status: string;
   session: string | null;
   qr: string;
@@ -156,6 +157,52 @@ export async function fetchCheckIns(eventId: number): Promise<CheckInFeedItem[]>
     eventPath(eventId, "checkins"),
   );
   return json.data;
+}
+
+export type AttendeeRow = {
+  order_code: string;
+  invoice_number: string | null;
+  buyer: string | null;
+  email: string | null;
+  phone: string | null;
+  tier: string | null;
+  session: string | null;
+  quantity: number;
+  attendee_names: string;
+  total: number;
+  currency: string;
+  paid_at: string | null;
+  attended: number;
+};
+
+/** Host attendee list — every paid order with per-ticket check-in counts. */
+export async function fetchAttendees(eventId: number): Promise<AttendeeRow[]> {
+  const json = await apiFetch<{ data: AttendeeRow[] }>(
+    eventPath(eventId, "attendees"),
+  );
+  return json.data;
+}
+
+/** Downloads the attendee list as CSV (auth via bearer token). */
+export async function downloadAttendeesCsv(eventId: number): Promise<void> {
+  const token = getAuthToken();
+  const res = await fetch(
+    `${API_URL}${eventPath(eventId, "attendees")}?format=csv`,
+    {
+      headers: {
+        Accept: "text/csv",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    },
+  );
+  if (!res.ok) throw new Error(`CSV download failed (${res.status})`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `attendees-${eventId}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** Attendee's own tickets with per-ticket QR payloads. */
