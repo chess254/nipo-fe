@@ -69,7 +69,7 @@ export function AuthMenu() {
       {isAdmin && (
         <Link
           href="/admin"
-          className="hidden sm:text-xs font-semibold text-coral-sunset dark:text-coral-sunset hover:underline"
+          className="hidden sm:inline text-xs font-semibold text-coral-sunset dark:text-coral-sunset hover:underline"
         >
           Admin
         </Link>
@@ -77,7 +77,7 @@ export function AuthMenu() {
       {isHost && (
         <Link
           href="/my-events"
-          className="hidden sm:text-xs font-semibold text-teal-ocean dark:text-brass-gold hover:underline"
+          className="hidden sm:inline text-xs font-semibold text-teal-ocean dark:text-brass-gold hover:underline"
         >
           My Events
         </Link>
