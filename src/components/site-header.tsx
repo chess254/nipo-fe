@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { AuthMenu } from "@/components/auth/auth-menu";
+import { CreateEventCta } from "@/components/auth/create-event-cta";
 
 const NAV_LINKS = [
   { href: "/#discover", label: "Browse Events" },
   { href: "/tickets", label: "My Tickets" },
-  { href: "/create-event", label: "Create Event" },
 ];
 
 export function SiteHeader() {
@@ -41,15 +41,8 @@ export function SiteHeader() {
           {/* Theme Toggle + CTA */}
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <Button
-              variant="coral"
-              size="pill-sm"
-              className="hidden sm:inline-flex hover:shadow-md"
-              nativeButton={false}
-              render={<Link href="/create-event" />}
-            >
-              Create Event
-            </Button>
+            <CreateEventCta />
+            <AuthMenu />
           </div>
         </div>
       </div>
