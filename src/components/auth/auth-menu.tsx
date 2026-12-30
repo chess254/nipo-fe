@@ -35,6 +35,7 @@ export function AuthMenu() {
   };
 
   const isHost = user.role === "host";
+  const isAdmin = user.role === "admin";
 
   return (
     <div className="flex items-center gap-2">
@@ -59,11 +60,24 @@ export function AuthMenu() {
             Host
           </span>
         )}
+        {isAdmin && (
+          <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-coral-sunset bg-coral-sunset/15 px-1.5 py-0.5 rounded-full">
+            Admin
+          </span>
+        )}
       </Link>
+      {isAdmin && (
+        <Link
+          href="/admin"
+          className="hidden sm:inline text-xs font-semibold text-coral-sunset dark:text-coral-sunset hover:underline"
+        >
+          Admin
+        </Link>
+      )}
       {isHost && (
         <Link
           href="/my-events"
-          className="hidden sm:text-xs font-semibold text-teal-ocean dark:text-brass-gold hover:underline"
+          className="hidden sm:inline text-xs font-semibold text-teal-ocean dark:text-brass-gold hover:underline"
         >
           My Events
         </Link>

@@ -174,6 +174,24 @@ export function MyEventsClient() {
                   <Button
                     variant="provider"
                     size="pill-sm"
+                    className="rounded-lg"
+                    nativeButton={false}
+                    render={<Link href={`/my-events/${event.id}/attendees`} />}
+                  >
+                    Attendees
+                  </Button>
+                  <Button
+                    variant="provider"
+                    size="pill-sm"
+                    className="rounded-lg"
+                    nativeButton={false}
+                    render={<Link href={`/my-events/${event.id}/gate`} />}
+                  >
+                    Gate
+                  </Button>
+                  <Button
+                    variant="provider"
+                    size="pill-sm"
                     className="flex-1 rounded-lg"
                     nativeButton={false}
                     render={<Link href={`/create-event?edit=${event.id}`} />}

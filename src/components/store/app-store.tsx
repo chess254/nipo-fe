@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- auth hydration restores cached user post-mount by design */
 "use client";
 
 import {

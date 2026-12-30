@@ -60,6 +60,8 @@ export type CreateOrderPayload = {
   quantity: number;
   provider: "mpesa" | "airtel_money";
   phone: string;
+  /** One name per ticket — optional, but all-or-nothing. */
+  attendee_names?: string[];
 };
 
 export type CreatedOrder = {
@@ -80,6 +82,8 @@ export type CreatedOrder = {
 export type ApiOrder = {
   id: number;
   order_code: string;
+  invoice_number?: string | null;
+  refunded_amount?: number;
   status: string;
   quantity: number;
   unit_price: number;

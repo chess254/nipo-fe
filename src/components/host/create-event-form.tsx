@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- minDateTime is set post-mount to avoid prerender drift */
 "use client";
 
 import { useEffect, useMemo, useState } from "react";

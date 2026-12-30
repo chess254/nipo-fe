@@ -14,7 +14,7 @@ export function SiteHeader() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Wordmark with Perforated Ticket Notch */}
-          <a href="#" className="flex items-center gap-2 group focus:outline-none">
+          <Link href="/" className="flex items-center gap-2 group focus:outline-none">
             <div className="relative flex items-center bg-basalt dark:bg-coral-sunset text-sand-light px-3.5 py-1.5 rounded-lg font-display font-extrabold text-2xl tracking-tight transition-colors duration-300">
               <span>nipo</span>
               {/* Brass Gold check-in dot */}
@@ -23,18 +23,18 @@ export function SiteHeader() {
               <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-3 h-3 bg-sand dark:bg-basalt rounded-full transition-colors duration-300" />
               <span className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 bg-sand dark:bg-basalt rounded-full transition-colors duration-300" />
             </div>
-          </a>
+          </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-basalt/80 dark:text-sand/80">
             {NAV_LINKS.map((link) => (
-              <a
+              <Link
                 key={link.href}
                 href={link.href}
                 className="hover:text-teal-ocean dark:hover:text-brass-gold transition-colors"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
           </nav>
 

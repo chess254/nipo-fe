@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- order code is generated post-mount for the pending-order flow */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,11 @@ import { QrIcon } from "@/components/icons";
 import { useAppStore } from "@/components/store/app-store";
 import { useToast } from "@/components/feedback/toast-provider";
 import { formatCurrency, type EventItem } from "@/lib/events";
-import { confirmOrderPayment, createOrder } from "@/lib/api/orders";
+import {
+  confirmOrderPayment,
+  createOrder,
+} from "@/lib/api/orders";
+import { fetchOrderTickets, type GateTicket } from "@/lib/api/checkin";
 import { getEvent } from "@/lib/api/events";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,8 +68,11 @@ function CheckoutModalContent({
   const [qty, setQty] = useState(1);
   const [provider, setProvider] = useState<string>("M-Pesa");
   const [phone, setPhone] = useState("+254 712 345 678");
+  const [names, setNames] = useState<string[]>([""]);
   const [orderCode, setOrderCode] = useState("");
   const [finalCode, setFinalCode] = useState("");
+  const [orderId, setOrderId] = useState<number | null>(null);
+  const [passBusy, setPassBusy] = useState(false);
   const stkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processingRef = useRef(false);
 
@@ -79,7 +87,13 @@ function CheckoutModalContent({
   const total = event.unitPrice * qty;
 
   const updateQty = (delta: number) => {
-    setQty((q) => Math.max(1, Math.min(10, q + delta)));
+    setQty((q) => {
+      const next = Math.max(1, Math.min(10, q + delta));
+      setNames((n) =>
+        Array.from({ length: next }, (_, i) => n[i] ?? ""),
+      );
+      return next;
+    });
   };
 
   const completePurchase = async () => {
@@ -102,12 +116,17 @@ function CheckoutModalContent({
           quantity: qty,
           provider: provider === "M-Pesa" ? "mpesa" : "airtel_money",
           phone: normalizedPhone || "+254700000000",
+          // All-or-nothing: send names only when every ticket is named.
+          ...(names.every((n) => n.trim() !== "")
+            ? { attendee_names: names.map((n) => n.trim()) }
+            : {}),
         });
         const settled = await confirmOrderPayment(pending.id, "success");
         if (settled.status !== "paid") {
           throw new Error("Payment was not confirmed");
         }
         setFinalCode(settled.order_code);
+        setOrderId(settled.id);
       } catch (err) {
         processingRef.current = false;
         showToast(
@@ -121,6 +140,62 @@ function CheckoutModalContent({
     }
 
     setStep("success");
+  };
+
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  const handleDownloadPass = async () => {
+    if (orderId === null) {
+      showToast("Pass is waiting under Tickets in your account");
+      return;
+    }
+    if (passBusy) return;
+    setPassBusy(true);
+    try {
+      const tickets: GateTicket[] = await fetchOrderTickets(event.id, orderId);
+      const cards = tickets
+        .map(
+          (t) => `
+        <div class="pass">
+          <div class="qr"><img src="${t.qr}" alt="ticket QR" /></div>
+          <div class="info">
+            <div class="name">${esc(t.attendee_name ?? "Guest")}</div>
+            <div class="code">${esc(t.ticket_code)}</div>
+            <div class="meta">${esc(t.session ?? event.date)}${tierName ? ` • ${esc(tierName)}` : ""}</div>
+          </div>
+        </div>`,
+        )
+        .join("");
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Nipo pass — ${esc(finalCode)}</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#f4f1ea;margin:0;padding:24px}
+  h1{font-size:20px;margin:0 0 4px}.sub{color:#666;font-size:13px;margin-bottom:20px}
+  .pass{display:flex;gap:16px;align-items:center;background:#0f2e33;color:#f5efe2;border-radius:16px;padding:20px;margin-bottom:14px;max-width:520px}
+  .qr img{width:96px;height:96px;background:#fff;border-radius:8px;padding:6px}
+  .name{font-size:18px;font-weight:700}.code{font-family:monospace;font-size:14px;color:#e8c66a;margin:2px 0}
+  .meta{font-size:12px;color:#cfd8d3}
+  @media print{body{background:#fff}.pass{break-inside:avoid}}
+</style></head><body>
+<h1>${esc(event.title)}</h1>
+<div class="sub">${esc(event.date)} • ${esc(event.neighborhood)} • Order ${esc(finalCode)}</div>
+${cards}
+<p class="sub">Show this pass at the gate — each ticket admits one person.</p>
+<script>window.onload=()=>window.print()</script>
+</body></html>`;
+      const blob = new Blob([html], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nipo-pass-${finalCode}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Pass downloaded — open it to print");
+    } catch {
+      showToast("Couldn't build the pass — find it under Tickets");
+    } finally {
+      setPassBusy(false);
+    }
   };
 
   const handlePay = () => {
@@ -264,6 +339,28 @@ function CheckoutModalContent({
             />
           </div>
 
+          {/* Attendee names — one per ticket (optional) */}
+          <div className="mb-6">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-basalt/60 dark:text-sand/60 block mb-1.5">
+              Attendee names {qty > 1 ? `(one per ticket, optional)` : "(optional)"}
+            </span>
+            <div className="space-y-2">
+              {names.map((n, i) => (
+                <Input
+                  key={i}
+                  value={n}
+                  onChange={(e) =>
+                    setNames((arr) =>
+                      arr.map((v, j) => (j === i ? e.target.value : v)),
+                    )
+                  }
+                  placeholder={`Attendee ${i + 1} full name`}
+                  className="h-auto border border-basalt/15 dark:border-sand/20 bg-white/70 dark:bg-basalt/80 rounded-xl px-4 py-2.5 font-mono text-sm text-basalt dark:text-sand focus-visible:ring-0 focus-visible:border-teal-ocean dark:focus-visible:border-brass-gold"
+                />
+              ))}
+            </div>
+          </div>
+
           <Button
             variant="coral"
             size="modal-pay"
@@ -403,9 +500,10 @@ function CheckoutModalContent({
             <Button
               variant="brass"
               size="modal-action"
-              onClick={() => showToast("Pass saved to your device!")}
+              disabled={passBusy}
+              onClick={() => void handleDownloadPass()}
             >
-              Download Pass
+              {passBusy ? "Preparing…" : "Download Pass"}
             </Button>
             <Button
               variant="basalt"
