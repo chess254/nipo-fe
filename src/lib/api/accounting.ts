@@ -148,3 +148,40 @@ export function openStatement(eventId: number, format: "html" | "pdf") {
 export function openReceipt(orderId: number) {
   return openDocument(`/orders/${orderId}/receipt`);
 }
+
+/* ---------------- Admin ---------------- */
+
+export async function fetchPlatformTrialBalance(
+  eventId?: number,
+): Promise<{ data: AccountRow[] }> {
+  const q = eventId ? `?event_id=${eventId}` : "";
+  return apiFetch(`/admin/reports/trial-balance${q}`);
+}
+
+export async function fetchPlatformIncomeStatement(
+  eventId?: number,
+): Promise<IncomeStatement> {
+  const q = eventId ? `?event_id=${eventId}` : "";
+  return apiFetch(`/admin/reports/income-statement${q}`);
+}
+
+export async function fetchAllPayouts(status?: string): Promise<Payout[]> {
+  const q = status ? `?status=${status}` : "";
+  const json = await apiFetch<Paged<Payout>>(`/payouts${q}`);
+  return json.data;
+}
+
+export async function payPayout(id: number): Promise<Payout> {
+  const json = await apiFetch<{ data: Payout }>(`/payouts/${id}/pay`, {
+    method: "POST",
+  });
+  return unwrap(json);
+}
+
+export async function rejectPayout(id: number, note?: string): Promise<Payout> {
+  const json = await apiFetch<{ data: Payout }>(`/payouts/${id}/reject`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  });
+  return unwrap(json);
+}
