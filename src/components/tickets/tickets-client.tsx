@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useAppStore } from "@/components/store/app-store";
 import { TicketStub, type TicketVariant } from "@/components/tickets/ticket-stub";
 import { fetchMyOrders } from "@/lib/api/orders";
+import { openReceipt } from "@/lib/api/accounting";
 import type { ApiOrder } from "@/lib/api/types";
 import { formatCurrency, type EventItem } from "@/lib/events";
+import { useToast } from "@/components/feedback/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -27,6 +29,7 @@ function cityCode(city: string): string {
 
 export function TicketsClient() {
   const { hydrated, user } = useAppStore();
+  const { showToast } = useToast();
   const [orders, setOrders] = useState<ApiOrder[] | null>(null);
   const [error, setError] = useState(false);
 
@@ -161,6 +164,20 @@ export function TicketsClient() {
                         {order.session.date}
                         {order.session.time ? ` • ${order.session.time}` : ""}
                       </p>
+                    )}
+                    {status === "paid" && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openReceipt(order.id).catch(() =>
+                            showToast("Could not open receipt"),
+                          );
+                        }}
+                        className="mt-2 block w-full text-center font-mono text-[11px] font-bold uppercase tracking-wider text-teal-ocean dark:text-brass-gold hover:underline"
+                      >
+                        View receipt
+                      </button>
                     )}
                   </div>
                 </Link>
