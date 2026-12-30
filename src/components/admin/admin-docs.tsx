@@ -288,7 +288,8 @@ yarn dev                    # http://localhost:3000`}</Pre>
               head={["Command", "Cadence", "Purpose"]}
               rows={[
                 [<Code>orders:expire-pending</Code>, "every 15 min", "Fails stale pending orders, freeing reserved ticket inventory"],
-                [<Code>payouts:settle-due</Code>, "daily", "Auto-creates + pays host payouts past the settlement hold period"],
+                [<Code>payouts:settle-due</Code>, "daily", "Auto-creates + pays + settles host payouts past the hold period"],
+                [<Code>accounting:recognize-revenue</Code>, "daily", "Moves deferred commission 2400→4000 for ended events (accrual mode)"],
               ]}
             />
             <P>
@@ -395,6 +396,8 @@ MAIL_FROM_NAME="Nipo"`}</Pre>
                 ["Processor fee %", "Estimated M-Pesa cost borne by platform → account 5000"],
                 ["VAT %", "Tax on commission → account 2300, remitted to KRA"],
                 ["Payout hold days", "Days after last session before payouts unlock"],
+                ["VAT treatment", "exclusive: VAT added on top of commission · inclusive: VAT backed out of it"],
+                ["Revenue recognition", "cash: commission earned at sale · accrual: deferred to 2400 until event ends"],
                 ["Company name / KRA PIN / address", "Seller block on receipts & invoices"],
                 ["Period locked through", "Rejects journal entries dated on/before this date"],
               ]}
@@ -509,7 +512,7 @@ DR 5000 Processing fees        150
                 ["Event books", "GET /events/{id}/accounts|ledger|reports/*|statement · POST /expenses · GET|POST /payouts"],
                 ["Gate", "POST /events/{id}/checkin|checkin/band|tickets/band|bands/generate|bands/{b}/deactivate · GET /events/{id}/bands|attendance|checkins|tickets/{o}/list"],
                 ["Orders", "GET|POST /orders · POST /orders/{id}/confirm|refund|chargeback · GET /orders/{id}/receipt|credit-note"],
-                ["Payouts (admin)", "GET /payouts · POST /payouts/{id}/pay|reject"],
+                ["Payouts (admin)", "GET /payouts · POST /payouts/{id}/pay|settle|reject — pay→processing (in transit), settle→paid"],
                 ["Admin", "GET /admin/reports/* (incl. by-currency, aged-payables, CSV) · POST /admin/journal-entries · POST .../reverse · GET|PUT /admin/settings"],
               ]}
             />

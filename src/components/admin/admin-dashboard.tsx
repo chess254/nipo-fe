@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- same data-load pattern as the other clients */
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import {
   fetchPlatformIncomeStatementByCurrency,
   fetchPlatformTrialBalanceByCurrency,
   payPayout,
+  settlePayout,
   postJournalEntry,
   rejectPayout,
   downloadTrialBalanceCsv,
@@ -378,10 +380,10 @@ export function AdminDashboard() {
                         className="rounded-lg"
                         disabled={acting === p.id}
                         onClick={() =>
-                          act(p.id, () => payPayout(p.id), "Payout marked paid")
+                          act(p.id, () => payPayout(p.id), "Payout approved — in transit")
                         }
                       >
-                        Pay
+                        Approve
                       </Button>
                       <Button
                         variant="provider"
@@ -395,6 +397,19 @@ export function AdminDashboard() {
                         Reject
                       </Button>
                     </>
+                  )}
+                  {p.status === "processing" && (
+                    <Button
+                      variant="coral"
+                      size="pill-sm"
+                      className="rounded-lg"
+                      disabled={acting === p.id}
+                      onClick={() =>
+                        act(p.id, () => settlePayout(p.id), "Payout settled")
+                      }
+                    >
+                      Settle
+                    </Button>
                   )}
                 </div>
               </div>
@@ -490,16 +505,32 @@ export function AdminDashboard() {
                 <span className="text-xs font-bold text-basalt dark:text-sand">
                   {s.label}
                 </span>
-                <Input
-                  type={s.type === "date" ? "date" : s.type === "number" || s.type === "integer" ? "number" : "text"}
-                  step={s.type === "number" ? "0.01" : undefined}
-                  min={s.min ?? undefined}
-                  max={s.max ?? undefined}
-                  value={settingsDraft[s.param] ?? ""}
-                  onChange={(e) =>
-                    setSettingsDraft((d) => ({ ...d, [s.param]: e.target.value }))
-                  }
-                />
+                {s.type === "select" && s.options ? (
+                  <select
+                    value={settingsDraft[s.param] ?? String(s.value ?? "")}
+                    onChange={(e) =>
+                      setSettingsDraft((d) => ({ ...d, [s.param]: e.target.value }))
+                    }
+                    className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30"
+                  >
+                    {s.options.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    type={s.type === "date" ? "date" : s.type === "number" || s.type === "integer" ? "number" : "text"}
+                    step={s.type === "number" ? "0.01" : undefined}
+                    min={s.min ?? undefined}
+                    max={s.max ?? undefined}
+                    value={settingsDraft[s.param] ?? ""}
+                    onChange={(e) =>
+                      setSettingsDraft((d) => ({ ...d, [s.param]: e.target.value }))
+                    }
+                  />
+                )}
                 <span className="block text-[11px] text-basalt/50 dark:text-sand/50 leading-snug">
                   {s.description}
                 </span>

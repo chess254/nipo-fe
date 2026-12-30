@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- same data-load pattern as the other clients */
 "use client";
 
 import { useCallback, useEffect, useState } from "react";

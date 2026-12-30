@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- today is intentionally set post-mount to avoid prerender/hydration drift */
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -131,7 +132,6 @@ export function DateTimePicker({
       <button
         type="button"
         onClick={() => (open ? setOpen(false) : openPicker())}
-        aria-invalid={invalid}
         className={cn(
           "h-auto w-full border rounded-xl px-4 py-3 text-left font-medium text-sm transition-colors",
           invalid

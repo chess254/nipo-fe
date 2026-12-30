@@ -262,6 +262,14 @@ export async function payPayout(id: number): Promise<Payout> {
   return unwrap(json);
 }
 
+/** Confirms an approved (processing) payout actually settled. */
+export async function settlePayout(id: number): Promise<Payout> {
+  const json = await apiFetch<{ data: Payout }>(`/payouts/${id}/settle`, {
+    method: "POST",
+  });
+  return unwrap(json);
+}
+
 export async function rejectPayout(id: number, note?: string): Promise<Payout> {
   const json = await apiFetch<{ data: Payout }>(`/payouts/${id}/reject`, {
     method: "POST",
@@ -307,7 +315,8 @@ export type PlatformSetting = {
   param: string;
   label: string;
   description: string;
-  type: "number" | "integer" | "string" | "date" | string;
+  type: "number" | "integer" | "string" | "date" | "select" | string;
+  options?: string[];
   min?: number | null;
   max?: number | null;
   value: string | number | null;

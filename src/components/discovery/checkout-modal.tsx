@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- order code is generated post-mount for the pending-order flow */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
