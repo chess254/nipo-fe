@@ -186,7 +186,7 @@ export function CreateEventForm() {
       const sessionIndexOf = (sessionId?: number | null) => {
         if (sessionId == null) return "";
         const idx = evSessions.findIndex((s) => s.id === sessionId);
-        return idx > 0 ? String(idx) : "";
+        return idx >= 0 ? String(idx) : "";
       };
       setTiers(
         ev.tiers.map((t) => ({
@@ -809,7 +809,13 @@ export function CreateEventForm() {
                     }
                   >
                     <SelectTrigger className={`${fieldInputClass(false)} w-full`}>
-                      <SelectValue />
+                      <SelectValue>
+                        {(v: string) => {
+                          if (v == null || v === "all") return "All days";
+                          const label = sessionLabels[Number(v)];
+                          return label ? `${label} only` : "All days";
+                        }}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All days</SelectItem>
